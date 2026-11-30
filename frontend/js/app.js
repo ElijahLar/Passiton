@@ -729,7 +729,10 @@ $('#auth-form').addEventListener('submit',async e=>{
         email,
         password,
         options:{
-          data:{full_name:name,passiton_email_preferences:window.passitonNotifications?.signupPreferences() || {offers:false,purchases:false,verification:false,cases:false}},
+          data:{
+            full_name:name,
+            passiton_email_preferences:window.passitonNotifications?.signupPreferences() || {offers:false,purchases:false,verification:false,cases:false}
+          },
           emailRedirectTo:`${window.location.origin}${window.location.pathname}`
         }
       });
