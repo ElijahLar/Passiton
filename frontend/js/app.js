@@ -382,6 +382,7 @@ $('#sell-form').addEventListener('submit', async e => {
   const expiry=$('#sell-expiry').value;
   if(expiry<new Date().toISOString().slice(0,10)){setSellMessage('Välj ett giltighetsdatum som inte har passerat.','error');return;}
   state.sellingBusy=true;setSellMessage('');renderAccountState();
+  let submitStage='image';
   try{
     const bitmap=await createImageBitmap(photo);
     const canvas=document.createElement('canvas');
@@ -392,9 +393,11 @@ $('#sell-form').addEventListener('submit', async e => {
     const sanitized=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.88));
     if(!sanitized || sanitized.size>5*1024*1024)throw Error('Ogiltig bild');
     const photoPath=`${state.user.id}/${proof.challenge_id}/${crypto.randomUUID()}.jpg`;
+    submitStage='storage';
     const {error:uploadError}=await authClient.storage.from('passiton-photo-proofs')
       .upload(photoPath,sanitized,{upsert:false,contentType:'image/jpeg',cacheControl:'0'});
     if(uploadError)throw uploadError;
+    submitStage='listing';
     const {data:listingId,error}=await authClient.rpc('create_gift_card_listing',{
       p_brand:brand,
       p_category:category,
@@ -426,12 +429,15 @@ $('#sell-form').addEventListener('submit', async e => {
     navTo('dashboard');
   }catch(error){
     const detail=String(error?.message||'').toLowerCase();
+    console.error('Annonsinskick misslyckades', {steg:submitStage, kod:error?.code||null, status:error?.status||null, fel:error?.message||String(error)});
     const needsMigration=error?.code==='PGRST202'||error?.code==='PGRST205'||error?.code==='42P01'||detail.includes('create_gift_card_listing');
     const expired=detail.includes('photo proof code has expired')||detail.includes('photo proof code')||detail.includes('freshly uploaded proof photo');
     setSellMessage(needsMigration
       ?'Fotobevis kräver den nya Supabase-migreringen. Följ backend/README.md.'
       :expired?'Koden eller fotot är inte längre giltigt. Generera en ny kod och ta ett nytt foto.'
-      :'Fotot eller annonsen kunde inte skickas. Kontrollera uppladdningen och försök igen.','error');
+      :submitStage==='image'?'Fotot kunde inte bearbetas. Prova en annan JPG- eller PNG-bild.'
+      :submitStage==='storage'?'Fotot kunde inte laddas upp till Supabase Storage. Se felkod i Console.'
+      :'Annonsen kunde inte registreras i Supabase. Se felkod i Console.','error');
   }finally{
     state.sellingBusy=false;
     renderAccountState();
