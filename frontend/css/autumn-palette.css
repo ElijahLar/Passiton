@@ -1,7 +1,7 @@
 /*
  * Passiton autumn palette — 2026-11-13.
  * Palette supplied by the Passiton team:
- * Brown #632713 · Orange #FF8C00 · Yellow #FFC72C · Cream #FFF5EE
+ * Brown #632713 · Orange #FF8C00 · Yellow #FFC72C · Cream #FAF7F0
  *
  * Loaded AFTER existing stylesheets as a reversible skin. Brand-specific
  * artwork, warning/error signals, and functional layouts are left intact.
@@ -14,7 +14,7 @@
   --pio-orange:#FF8C00;
   --pio-orange-hover:#FF9900;
   --pio-yellow:#FFC72C;
-  --pio-cream:#FFF5EE;
+  --pio-cream:#FAF7F0;
   --pio-white:#FFFCF9;
   --pio-paper:#FFF0E1;
   --pio-line:#E3C4AF;
@@ -46,7 +46,7 @@ body::selection{background:var(--pio-yellow);color:var(--pio-brown)}
 :where(input,select,textarea){accent-color:var(--pio-orange)}
 
 /* Navigation remains recognizably Passiton, but warmer and higher contrast. */
-.site-header{background:rgba(255,245,238,.97);border-bottom:1px solid var(--pio-line);box-shadow:0 3px 18px rgba(99,39,19,.04)}
+.site-header{background:rgba(250,247,240,.97);border-bottom:1px solid var(--pio-line);box-shadow:0 3px 18px rgba(99,39,19,.04)}
 .header-links button,.wordmark,.header-actions button{color:var(--pio-brown)}
 .wordmark{font-weight:800;letter-spacing:-.065em}
 .header-links button:hover,.header-links button:focus-visible{color:var(--pio-brown);text-decoration-color:var(--pio-orange);text-decoration-thickness:3px}
