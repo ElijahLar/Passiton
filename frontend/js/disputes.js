@@ -93,7 +93,7 @@
         '<span class="dispute-order-label">'+safe(order.brand)+' · '+(buyer(order)?'Köp':'Försäljning')+'</span>'+
         '<strong>'+money(order.price)+'</strong>'+
         '<small>'+safe(statusText(order,dispute))+' · '+safe(date(order.created_at))+'</small>'+
-        '</button>';
+        '</button>' + (buyer(order) ? '<a href="paypal-sandbox.html?demoOrder='+encodeURIComponent(order.id)+'">PayPal sandbox · betalning och bekräftelse</a>' : '');
     }).join(''):'<p class="dispute-empty-list">Inga demoorder ännu. Prova demo-kassan på en granskad säljarannons.</p>';
 
     el('dispute-admin-panel').classList.toggle('hidden',!s.admin);

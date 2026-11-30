@@ -32,13 +32,17 @@ function harness(options = {}) {
       if (init.headers.Authorization === 'Bearer invalid') return json({}, 401);
       return json({ id: init.headers.Authorization === 'Bearer other-token' ? OTHER : BUYER });
     }
+    if (parsed.pathname === '/rest/v1/demo_orders') {
+      return json(parsed.searchParams.get('buyer_id') === 'eq.' + BUYER ? [{ seller_id: OTHER, price: 81, status: 'held', review_deadline: '2027-01-01' }] : []);
+    }
+    if (parsed.pathname === '/rest/v1/paypal_sandbox_sellers') return json([{merchant_id:'LINKEDSELLER1'}]);
     if (parsed.pathname === '/rest/v1/paypal_sandbox_payments') {
       assert.equal(init.headers.apikey, env.SUPABASE_SERVICE_ROLE_KEY);
       if (method === 'POST') {
         const body = JSON.parse(init.body);
         const existing = rows.find(row => row.buyer_id === body.buyer_id && row.request_id === body.request_id);
         if (existing) return json([]);
-        const row = { id: INTERNAL, ...body, amount: '10.00', currency: 'SEK', status: 'creating',
+        const row = { id: INTERNAL, amount: '10.00', ...body, currency: 'SEK', status: 'creating',
           created_at: new Date(NOW).toISOString(), paypal_order_id: null, paypal_capture_id: null };
         rows.push(row); return json([row]);
       }
@@ -60,7 +64,7 @@ function harness(options = {}) {
       return json({ access_token: 'paypal-access-token' });
     }
     if (parsed.pathname.startsWith('/v1/customer/partners/')) return json({
-      merchant_id: 'MERCHANT123', payments_receivable: !options.sellerNotReady, primary_email_confirmed: true,
+      merchant_id: parsed.pathname.split('/').pop(), payments_receivable: !options.sellerNotReady, primary_email_confirmed: true,
       oauth_integrations: [{ oauth_third_party: [{ partner_client_id: options.wrongApp ? 'wrong' : 'sandbox-client',
         scopes: ['https://uri.paypal.com/services/payments/payment/authcapture'] }] }]
     });
@@ -86,7 +90,7 @@ function harness(options = {}) {
       captures++;
       order.status = 'COMPLETED';
       order.purchase_units[0].payments = { captures: [{ id: 'CAPTURE123456789', status: 'COMPLETED',
-        amount: { value: '10.00', currency_code: 'SEK' } }] };
+        amount: { ...order.purchase_units[0].amount } }] };
       if (failCaptureResponse) { failCaptureResponse = false; throw Error('Network lost after capture'); }
       return json(order, 201);
     }
@@ -366,4 +370,21 @@ test('minimal response stores an item ID; later status verifies capture without 
   options.lookupPending=false;
   assert.equal((await h.invoke({action:'status',orderId:ORDER})).body.releaseStatus,'accepted');
   assert.equal(releases(h).length,1);
+});
+
+test('demo checkout uses the verified seller and five percent of stored price, including öre', async () => {
+  const h = harness();
+  const context = { demoOrderId: REQUEST };
+  assert.equal((await h.invoke({ action: 'config', ...context }, {token:'other-token'})).status, 404);
+  const created = await h.invoke({ action: 'create', requestId: INTERNAL, ...context, amount: 1 });
+  assert.equal(created.status, 200);
+  const unit = h.order.purchase_units[0];
+  assert.equal(unit.amount.value, '81.00');
+  assert.equal(unit.payee.merchant_id, 'LINKEDSELLER1');
+  assert.equal(unit.payment_instruction.platform_fees[0].amount.value, '4.05');
+  assert.equal(unit.payment_instruction.disbursement_mode, 'DELAYED');
+  assert.equal((await h.invoke({action:'status',orderId:ORDER})).status, 404);
+  h.order.status = 'APPROVED';
+  assert.equal((await h.invoke({action:'capture',orderId:ORDER,...context})).body.status, 'completed');
+  assert.equal((await h.invoke({action:'config',...context})).body.orderId, ORDER);
 });

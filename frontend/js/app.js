@@ -26,7 +26,7 @@ const state = {
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => [...document.querySelectorAll(sel)];
-const money = n => new Intl.NumberFormat('sv-SE').format(Math.round(n)) + ' kr';
+const money = n => new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 }).format(n) + ' kr';
 const pct = c => Math.round((1 - c.price / c.value) * 100);
 const escapeHTML = str => String(str).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 
@@ -158,7 +158,7 @@ function openProduct(id){
   $('#fact-use').textContent = card.isLive?'Presentkortskoden lagras privat. Koden skickas inte i den här demon.':card.isDemoListing?'Demoposten finns bara i den här webbläsaren.':card.use;
   $('#about-copy').textContent = card.isLive?(awaitingReview?'Annonsen väntar på manuell fotogranskning och är ännu inte synlig för köpare.':'Ett färskt fotobevis har granskats manuellt. Detta garanterar inte kortets saldo eller giltighet.'):card.isDemoListing?'Det här är en lokal demoannons och den är inte publicerad i marknadsplatsen.':`${card.brand}-presentkortet är ett demokort.`;
   const suggested = Math.round(card.value * .90 / 10) * 10;
-  const fee = Math.round(suggested * .05);
+  const fee = Math.round(suggested * 5) / 100;
   $('#similar-sale').textContent = money(suggested);
   $('#similar-fee').textContent = money(fee);
   $('#similar-net').textContent = money(suggested - fee);
@@ -237,7 +237,7 @@ function updateSellerPreview(){
   const brand = $('#sell-brand').value || 'IKEA';
   const value = Math.max(Number($('#sell-value').value)||0,0);
   const price = Math.max(Number($('#sell-price').value)||0,0);
-  const fee = Math.round(price*.05);
+  const fee = Math.round(price * 5) / 100;
   const net = Math.max(price-fee,0);
   const savings = Math.max(value-price,0);
   const savingsPct = value ? Math.round((savings/value)*100) : 0;
@@ -553,6 +553,14 @@ $('#checkout-form').addEventListener('submit',async e=>{
   state.offerCheckoutId=null;
   updateBag();
   navTo('order-complete');
+  const links = document.getElementById('paypal-demo-checkouts');
+  links.replaceChildren();
+  for (const item of profileItems.filter(item => item.demoOrderId)) {
+    const link = document.createElement('a');
+    link.href = 'paypal-sandbox.html?demoOrder=' + encodeURIComponent(item.demoOrderId);
+    link.textContent = 'Betala ' + item.brand + ' med PayPal sandbox · ' + money(item.price);
+    links.append(link, document.createElement('br'));
+  }
   refreshMarketplaceListings().catch(()=>{});
   window.passitonPriceOffers?.refresh();
 });
