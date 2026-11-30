@@ -12,7 +12,7 @@
     offers: document.getElementById('price-offers-panel'),
     saved: document.getElementById('hub-saved'),
     notifications: document.getElementById('hub-notifications'),
-    admin: document.getElementById('lm-admin-panel'),
+    admin: document.getElementById('trade-admin'),
     orders: document.getElementById('disputes')
   };
   const details = {
@@ -20,7 +20,7 @@
     offers: ['Förhandla tryggt', 'Mina prisförslag', 'Skickade och mottagna bud samt överenskomna priser.'],
     saved: ['Dina favoriter', 'Sparade annonser', 'Presentkort som du valt att spara för senare.'],
     notifications: ['Håll dig uppdaterad', 'Notiser och inställningar', 'Se tidigare notiser och välj vilka mail du vill få.'],
-    admin: ['Endast administratörer', 'Granska inkomna annonser', 'Granska fotobevis, kontrollera saldo och fatta beslut.'],
+    admin: ['Endast administratörer', 'Administration', 'Hantera order, annonser, användare och ärenden.'],
     orders: ['PassitOn Trygg Affär', 'Order och dispyter', 'Orderhistorik och eventuella ärenden.']
   };
   const originalOrdersParent = panels.orders.parentElement;
@@ -198,6 +198,7 @@
   function restorePanel() {
     if (!activeKey) return;
     const panel = panels[activeKey];
+    if(activeKey==='admin')window.passitonOrders.leaveAdmin();
     if (activeKey === 'orders') {
       originalOrdersParent.insertBefore(panel, originalOrdersNext);
       panel.classList.remove('active');
@@ -226,6 +227,8 @@
     document.getElementById('hub-dialog-title').textContent = title;
     document.getElementById('hub-dialog-description').textContent = description;
     body.append(panels[key]);
+    if(key==='admin')window.passitonOrders.admin();
+    if(key==='commerce')window.passitonOrders.history();
     if (key === 'saved') renderSaved();
     if (key === 'notifications') window.passitonNotifications?.refresh();
     if (key === 'orders') {
@@ -252,7 +255,7 @@
       adminChecked = false;
       ++adminRequest; // Discard responses belonging to an earlier account.
       showAdminCard();
-      if (activeKey === 'admin') close();
+      if (activeKey) close();
     }
     if (!userId || !authClient || adminChecked) return;
     // Allow a later dashboard refresh to retry a failed permission lookup.

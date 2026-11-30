@@ -1,5 +1,5 @@
 const state = {
-  purchases: JSON.parse(localStorage.getItem('passiton-purchases') || '[]'),
+  purchases: [],
   cart: JSON.parse(localStorage.getItem('passiton-cart') || '[]'),
   listings: JSON.parse(localStorage.getItem('passiton-listings') || '[]'),
   liveListings: [],
@@ -66,7 +66,7 @@ function cardHTML(card){
   return `<article class="product-card" data-card-id="${card.id}" tabindex="0" role="button" aria-label="Öppna ${escapeHTML(card.brand)} presentkort">
     ${artHTML(card)}
     <div class="product-meta">
-      <div><h3>${escapeHTML(card.brand)} presentkort</h3><p>Värde ${money(card.value)} · ${card.isLive?'Foto och saldo granskade':'Demokort'}</p></div>
+      <div><h3>${escapeHTML(card.brand)} presentkort</h3><p>Värde ${money(card.value)} · ${card.testListing?'Testkort':card.isLive?'Foto och saldo granskade':'Demokort'}</p></div>
       <div class="product-meta-price"><strong>${money(card.price)}</strong><span>Spara ${pct(card)}%</span></div>
     </div>
   </article>`;
@@ -160,6 +160,10 @@ function openProduct(id){
   const link=$('#detail-balance-link');
   link.hidden=!card.saleVerified || !card.balanceUrl;
   if(link.hidden)link.removeAttribute('href'); else link.href=card.balanceUrl;
+  if(card.testListing){
+    $('#about-copy').textContent='Syntetiskt presentkort för testköp. Ingen användbar kod levereras.';
+    $('#detail-status-label').textContent='Testkort';link.hidden=true;
+  }
   const suggested = Math.round(card.value * .90 / 10) * 10;
   const fee = Math.round(suggested * .05);
   $('#similar-sale').textContent = money(suggested);
@@ -171,6 +175,11 @@ function openProduct(id){
   $('#buy-now').textContent = awaitingReview?'Inväntar granskning':card.isDemoListing?'Demoannons kan inte köpas':`Köp nu · ${money(card.price)}`;
   $('#add-to-cart').disabled=Boolean(card.isDemoListing||awaitingReview);
   $('#add-to-cart').textContent=awaitingReview?'Ej tillgänglig än':card.isDemoListing?'Demoannons kan inte läggas i korgen':'Lägg i varukorgen';
+  if(!card.testListing&&!awaitingReview){
+    $('#buy-now').disabled=true;$('#add-to-cart').disabled=true;
+    $('#live-listing-notice').textContent=card.isLive?'Riktiga köp öppnar när betalningslösningen är ansluten.':'Detta är ett visningsexempel. Välj ett PassItOn Testkort för att prova kassan.';
+    $('#live-listing-notice').classList.remove('hidden');
+  }
   window.passitonAnalytics?.track('passiton_view_listing', {
     item_brand:card.brand, item_category:card.category,
     listing_type:card.isLive?'live':'demo'
@@ -236,7 +245,7 @@ const expiryInput = $('#sell-expiry');
 const future = new Date(); future.setFullYear(future.getFullYear()+1); expiryInput.value = future.toISOString().slice(0,10);
 let verifiedBrands = [];
 async function loadVerifiedBrands() {
-  const {data,error} = await authClient.from('gift_card_brands').select('name,category,pin_required,pin_pattern,code_pattern,validity_info,ignore_spaces,ignore_hyphens').eq('status','active').order('category').order('name');
+  const {data,error} = await authClient.from('gift_card_brands').select('name,category,pin_required,pin_pattern,code_pattern,validity_info,ignore_spaces,ignore_hyphens').eq('status','active').neq('name','PassItOn Testkort').order('category').order('name');
   verifiedBrands = error ? [] : data;
   const select = $('#sell-brand');
   select.replaceChildren(new Option(verifiedBrands.length ? 'Välj företag' : 'Inga godkända företag tillgängliga',''));
@@ -435,11 +444,10 @@ function activityHTML(item,type){
   return `<div class="activity-item">${rowContent}</div>`;
 }
 function renderDashboard(){
-  const bought=state.purchases.reduce((s,p)=>s+p.value,0);const saved=state.purchases.reduce((s,p)=>s+(p.value-p.price),0);
   const myLiveListings=state.liveListings.filter(item=>item.sellerId===state.user?.id);
   const myListings=[...myLiveListings,...state.listings];
-  $('#stat-bought').textContent=money(bought);$('#stat-saved').textContent=money(saved);$('#stat-listed').textContent=myListings.length;
-  $('#purchase-list').innerHTML=state.purchases.length?state.purchases.map(i=>activityHTML(i,'purchase')).join(''):'<div class="empty-mini">Du har inte gjort något demoköp ännu.</div>';
+  $('#stat-listed').textContent=myListings.length;
+  window.passitonOrders?.history();
   $('#listing-list').innerHTML=myListings.length?myListings.map(i=>activityHTML(i,'listing')).join(''):'<div class="empty-mini">Du har inga publicerade annonser ännu.</div>';
   updateBag();
   renderAccountState();
@@ -481,6 +489,7 @@ function renderCheckout(){
     return;
   }
   $('#checkout-order-items').innerHTML=state.checkoutItems.map(item=>`<div class="checkout-order-item"><span>${escapeHTML(item.brand)} presentkort</span><strong>${money(item.price)}</strong></div>`).join('');
+  $('#checkout-account').textContent=state.user?.email || 'Logga in för att köpa.';
   $('#checkout-total').textContent=money(cartTotal(state.checkoutItems));
 }
 
@@ -490,9 +499,8 @@ function renderOrderConfirmation(){
     return;
   }
   $('#confirmation-order-number').textContent=state.lastOrder.orderNumber;
-  $('#confirmation-copy').textContent=state.lastOrder.firstName
-    ?`Tack, ${state.lastOrder.firstName}. Din demoorder är registrerad.`
-    :'Tack. Din demoorder är registrerad.';
+  $('#confirmation-copy').textContent=state.lastOrder.summary;
+
 }
 
 function beginCheckout(items,fromCart=false){
@@ -500,6 +508,12 @@ function beginCheckout(items,fromCart=false){
     navTo('cart');
     return;
   }
+  if(items.some(item=>!item.testListing)){
+    toast('Endast märkta testkort kan köpas. Riktiga betalningar är ännu inte aktiverade.');return;
+  }
+  if($('#hub-dialog').open)window.passitonHub?.close();
+  window.passitonOrders?.begin();
+  $('#checkout-feedback').textContent='';
   if(!items.some(item=>item.offerCheckout))state.offerCheckoutId=null;
   state.checkoutItems=items.map(item=>({...item}));
   state.checkoutFromCart=fromCart;
@@ -521,90 +535,12 @@ $('#cart-items').addEventListener('click',e=>{
 
 $('#checkout-from-cart').addEventListener('click',()=>beginCheckout(state.cart,true));
 
-$('#checkout-form').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const items=state.checkoutItems;
-  if(!items.length){
-    navTo('cart');
-    return;
-  }
-
-  if(state.checkoutBusy)return;
-  const liveItems=items.filter(item=>item.isLive);
-  if(liveItems.length&&(!state.user||!authClient)){
-    toast('Logga in för att skapa en demoorder som kan reklameras.');
-    state.pendingNavigation='checkout';
-    navTo('dashboard');
-    return;
-  }
-  const buyerName=e.currentTarget.elements['buyer-name'].value.trim();
-  const orderNumber=`DEMO-${Date.now().toString(36).toUpperCase()}`;
-  const boughtAt=new Date().toISOString();
-  const profileItems=[];
-  state.checkoutBusy=true;
-  const submit=$('#checkout-form button[type="submit"]');
-  submit.disabled=true;
-  try {
-    let demoIds=[];
-    if(liveItems.length) {
-      if(state.offerCheckoutId){
-        if(items.length!==1||liveItems.length!==1)throw Error('Prisförslag måste köpas separat');
-        const {data,error}=await authClient.rpc('demo_buy_accepted_offer',{
-          p_offer_id:state.offerCheckoutId
-        });
-        if(error)throw error;
-        if(data?.already_purchased)throw Error('Erbjudandet har redan köpts');
-        if(!data?.order_id||!Number.isFinite(Number(data.price)))throw Error('Ogiltigt svar för budköp');
-        items[0].price=Number(data.price);
-        demoIds=[data.order_id];
-      }else{
-        const {data,error}=await authClient.rpc('demo_create_orders',{
-          p_listing_ids:liveItems.map(item=>item.listingId)
-        });
-        if(error)throw error;
-        if(!Array.isArray(data)||data.length!==liveItems.length)throw Error('Unexpected demo order response');
-        demoIds=data;
-      }
-    }
-    let liveIndex=0;
-    for(const item of items) {
-      const demoOrderId=item.isLive?demoIds[liveIndex++]:null;
-      profileItems.push({...item,boughtAt,orderId:orderNumber,demoOrder:true,demoOrderId});
-    }
-  } catch(error) {
-    console.error('Could not create demo order',error);
-    toast('Demoorder kunde inte skapas. Kontrollera Supabase-migreringen. Inget har debiterats.');
-    return;
-  } finally {
-    state.checkoutBusy=false;
-    submit.disabled=false;
-  }
-  state.purchases.unshift(...profileItems);
-  localStorage.setItem('passiton-purchases',JSON.stringify(state.purchases));
-  state.lastOrder={
-    orderNumber,
-    firstName:buyerName.split(/\s+/)[0]||'',
-    itemCount:items.length
-  };
-
-  if(state.checkoutFromCart){
-    const purchasedIds=new Set(items.map(item=>String(item.id)));
-    state.cart=state.cart.filter(item=>!purchasedIds.has(String(item.id)));
-    localStorage.setItem('passiton-cart',JSON.stringify(state.cart));
-  }
-
-  window.passitonAnalytics?.track('passiton_demo_order_complete',{item_count:items.length});
-
-  // Test payment values are never read or stored; clear every entered field after the demo order.
-  e.currentTarget.reset();
-  state.checkoutItems=[];
-  state.checkoutFromCart=false;
-  state.offerCheckoutId=null;
-  updateBag();
-  navTo('order-complete');
-  refreshMarketplaceListings().catch(()=>{});
-  window.passitonPriceOffers?.refresh();
+$('#checkout-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  await window.passitonOrders.checkout();
 });
+$('#view-order-history').addEventListener('click',()=>{navTo('dashboard');window.passitonHub.open('commerce');});
+
 
 $('#listing-list').addEventListener('click',e=>{
   const listing=e.target.closest('[data-open-listing]');
@@ -617,7 +553,7 @@ async function refreshMarketplaceListings(){
   if(!authClient)return;
   const today=new Date().toISOString().slice(0,10);
   const {data,error}=await authClient.from('gift_card_listings')
-    .select('id,seller_id,seller_name,brand,category,value,price,expires_on,created_at,status,photo_review_status,balance_checked_at,sale_verified,gift_card_brands(balance_url)')
+    .select('id,seller_id,seller_name,brand,category,value,price,expires_on,created_at,status,photo_review_status,balance_checked_at,test_listing,sale_verified,gift_card_brands(balance_url)')
     .eq('status','active')
     .gte('expires_on',today)
     .order('created_at',{ascending:false});
@@ -637,6 +573,7 @@ async function refreshMarketplaceListings(){
     photoReviewStatus:row.photo_review_status,
     balanceCheckedAt:row.balance_checked_at,
     saleVerified:row.sale_verified,
+    testListing:row.test_listing,
     balanceUrl:row.gift_card_brands?.balance_url,
     brand:row.brand,
     category:row.category,
@@ -745,6 +682,7 @@ function initializeSupabaseAuth(){
       authClient.auth.onAuthStateChange((_event,session)=>{
         state.authUnavailable='';
         state.authReady=true;
+        if(state.user?.id!==session?.user?.id)window.passitonOrders?.reset();
         state.user=session?.user||null;
         if(!state.user){window.passitonResetDisputes?.();syncBrandFields();}
         renderAccountState();
@@ -835,6 +773,7 @@ $('#sign-out').addEventListener('click',async()=>{
   try{
     const {error}=await authClient.auth.signOut();
     if(error)throw error;
+    window.passitonOrders?.reset();
     state.user=null;
     window.passitonResetDisputes?.();
     setAuthMode('login');

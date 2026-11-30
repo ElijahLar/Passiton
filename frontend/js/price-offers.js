@@ -48,7 +48,7 @@
     if (reserved) {
       $offer('#buy-now').disabled = true;
       $offer('#add-to-cart').disabled = true;
-      $offer('#live-listing-notice').textContent = 'Annonsen är reserverad för en köpare med accepterat bud.';
+      $offer('#live-listing-notice').textContent = 'Annonsen är tillfälligt reserverad.';
       $offer('#live-listing-notice').classList.remove('hidden');
     }
   }

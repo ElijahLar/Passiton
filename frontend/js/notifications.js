@@ -185,12 +185,20 @@
   function openNotice(item) {
     if (!item.is_read) markRead([item.id]);
     hidePopup();
+    if(item.type?.startsWith('trade_admin_')){
+      navTo('dashboard');window.passitonHub?.open('admin');
+      if(document.getElementById('hub-dialog-body')?.contains(document.getElementById('trade-admin')))window.passitonOrders.admin(item.type.slice('trade_admin_'.length));
+      return;
+    }
     if (item.related_entity_type === 'listing' && item.related_entity_id) {
       const key = 'listing-' + item.related_entity_id;
       if (findProductCard(key)) { openProduct(key); return; }
       navTo('market'); toast('Annonsen är inte längre tillgänglig.');
     } else if (item.related_entity_type === 'offer') {
       navTo('dashboard'); window.passitonHub?.open('offers');
+
+    } else if (item.related_entity_type==='order' && item.message?.includes('PI-')) {
+      navTo('dashboard');window.passitonHub?.open('commerce');
     } else if (item.related_entity_type === 'dispute' || item.related_entity_type === 'order') {
       navTo('dashboard'); window.passitonHub?.open('orders');
     } else {
