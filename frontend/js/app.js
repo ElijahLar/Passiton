@@ -245,8 +245,15 @@ const expiryInput = $('#sell-expiry');
 const future = new Date(); future.setFullYear(future.getFullYear()+1); expiryInput.value = future.toISOString().slice(0,10);
 let verifiedBrands = [];
 async function loadVerifiedBrands() {
-  const {data,error} = await authClient.from('gift_card_brands').select('name,category,pin_required,pin_pattern,code_pattern,validity_info,ignore_spaces,ignore_hyphens').eq('status','active').neq('name','PassItOn Testkort').order('category').order('name');
-  verifiedBrands = error ? [] : data;
+  // Testkortet är endast valbart när gränssnittet körs lokalt.
+  const localTestMode = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  let query = authClient.from('gift_card_brands')
+    .select('name,category,pin_required,pin_pattern,code_pattern,validity_info,ignore_spaces,ignore_hyphens')
+    .eq('status','active');
+  if (!localTestMode) query = query.neq('name','PassItOn Testkort');
+  const {data,error} = await query.order('category').order('name');
+  if (error) console.error('Kunde inte hämta godkända presentkortsföretag:', error);
+  verifiedBrands = error ? [] : (data || []);
   const select = $('#sell-brand');
   select.replaceChildren(new Option(verifiedBrands.length ? 'Välj företag' : 'Inga godkända företag tillgängliga',''));
   let group;
