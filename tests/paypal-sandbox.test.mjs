@@ -69,9 +69,15 @@ function harness(options = {}) {
         scopes: ['https://uri.paypal.com/services/payments/payment/authcapture'] }] }]
     });
     if (parsed.pathname === '/v2/customer/partner-referrals') return json({links:[{rel:'action_url',href:options.badLink ? 'https://evil.example' : 'https://www.sandbox.paypal.com/bizsignup/partner/entry'}]});
-    if (parsed.pathname === '/v1/payments/referenced-payouts-items/PAYOUTITEM12345') return json({
-      item_id:'PAYOUTITEM12345',reference_id:options.lookupPending ? null : 'CAPTURE123456789',reference_type:'TRANSACTION_ID'
-    });
+    const payoutItemId = options.payoutItemId || 'PAYOUTITEM12345';
+    if (parsed.pathname === '/v1/payments/referenced-payouts-items/' + payoutItemId) {
+      assert.equal(method, 'GET');
+      if (options.lookupFailure) return json({}, 503);
+      return json({
+        item_id: payoutItemId, reference_id: options.lookupPending ? null : 'CAPTURE123456789',
+        reference_type: 'TRANSACTION_ID', ...options.payoutDetails
+      });
+    }
     if (parsed.pathname === '/v1/payments/referenced-payouts-items') {
       if (options.minimal) return json({links:[{rel:'self',href:'https://api-m.sandbox.paypal.com/v1/payments/referenced-payouts-items/PAYOUTITEM12345'}]},201);
       if (options.releaseFailure) throw Error('Lost release response');
@@ -370,6 +376,40 @@ test('minimal response stores an item ID; later status verifies capture without 
   options.lookupPending=false;
   assert.equal((await h.invoke({action:'status',orderId:ORDER})).body.releaseStatus,'accepted');
   assert.equal(releases(h).length,1);
+});
+
+test('accepted sandbox release reads current processing state and retries a failed lookup with GET', async () => {
+  const options = { payoutDetails: { processing_state: { status: 'PROCESSING' } } };
+  const h = harness(options);
+  await paid(h);
+  assert.equal((await release(h)).body.payoutStatus, 'PROCESSING');
+  const check = () => h.invoke({ action: 'status', orderId: ORDER });
+  assert.equal((await check()).body.payoutStatus, 'PROCESSING');
+  options.lookupFailure = true;
+  assert.equal((await check()).status, 502);
+  options.lookupFailure = false;
+  options.payoutDetails.processing_state.status = 'SUCCESS';
+  assert.equal((await check()).body.payoutStatus, 'SUCCESS');
+  assert.equal(releases(h).length, 1);
+  assert.equal(h.rows[0].release_status, 'accepted');
+});
+
+test('linked demo order checks the saved padded payout ID and matching capture before reporting success', async () => {
+  const options = { payoutItemId: 'npu-test_123=', payoutDetails: { processing_state: { status: 'SUCCESS' } } };
+  const h = harness(options);
+  const context = { demoOrderId: REQUEST };
+  await h.invoke({ action: 'create', requestId: INTERNAL, ...context });
+  h.order.status = 'APPROVED';
+  await h.invoke({ action: 'capture', orderId: ORDER, ...context });
+  Object.assign(h.rows[0], { release_status: 'accepted', release_item_id: options.payoutItemId });
+  const check = () => h.invoke({ action: 'status', orderId: ORDER, ...context });
+  for (const mismatch of [{ item_id: 'OTHERITEM' }, { reference_id: 'OTHERCAPTURE' }, { reference_type: 'ORDER_ID' }]) {
+    options.payoutDetails = { processing_state: { status: 'SUCCESS' }, ...mismatch };
+    assert.equal((await check()).body.payoutStatus, null);
+  }
+  options.payoutDetails = { processing_state: { status: 'SUCCESS' } };
+  assert.equal((await check()).body.payoutStatus, 'SUCCESS');
+  assert.equal(releases(h).length, 0);
 });
 
 test('demo checkout uses the verified seller and five percent of stored price, including öre', async () => {

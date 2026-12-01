@@ -26,8 +26,8 @@ säljaren genom plattformsappen. Ingen annons eller demoorder påverkas.
    Databasens `status=completed` betyder capture klar, inte att säljaren fått pengarna.
 8. Klicka **Frigör testpengarna till säljaren** och bekräfta. Det skickar en referenced
    payout för den sparade capture-transaktionen, inte en separat vanlig Payouts-betalning.
-9. Kontrollera slutresultatet hos säljaren och plattformen i PayPal sandbox. `accepted`
-   på testsidan betyder endast att PayPal accepterat anropet, inte slutförd utbetalning.
+9. Välj **Kontrollera betalningen**. För ett frigörande med sparat payout item-ID hämtas
+   aktuell status från PayPal. Stäm av beloppen på säljarens och plattformens sandboxkonton.
 
 PayPal frigör automatiskt efter **28 dagar**. Detta är fördröjning hos PayPal, inte
 obegränsad escrow och inte utbetalning till säljarens bankkonto. Live-behörighet och
@@ -48,9 +48,10 @@ Dubbelklick, samtidiga anrop och omladdning får aldrig skicka två frigöranden
 Vid timeout, oväntat svar eller databasfel efter frigörande lämnas `requested` kvar.
 Testsidan skickar då INTE igen automatiskt, även om PayPal nekade första anropet.
 Kontrollera PayPals transaktion och eventuell debug-ID med PayPal innan någon manuell
-återställning. Det finns ingen knapp som återställer denna spärr. Automatisk avstämning
-via webhook/utbetalningsstatus är ett framtida steg. Ett lyckat HTTP-svar är inte bevis
-för att säljaren faktiskt fått pengarna. Kontrollera detta manuellt även för `accepted`.
+återställning. När ett payout item-ID finns läser statuskontrollen det befintliga
+frigörandet med GET. Efter matchning av item-ID och capture-referens visas PayPals
+`processing_state.status`. Endast `SUCCESS` visas som slutfört. Databasen behåller
+`accepted` även efter en lyckad utbetalning. Saknas item-ID krävs manuell avstämning.
 
 ## 1. Uppdatera lokal kopia
 

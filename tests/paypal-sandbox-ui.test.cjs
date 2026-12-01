@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const source = fs.readFileSync(path.join(__dirname, '../frontend/js/paypal-sandbox.js'), 'utf8');
 
-async function harness({ signedIn = true, stored, status = 'created', configFailure = false, flowVersion = 1, releaseStatus = 'not_requested' } = {}) {
+async function harness({ signedIn = true, stored, status = 'created', configFailure = false, flowVersion = 1, releaseStatus = 'not_requested', payoutStatus } = {}) {
   const elements = new Map();
   const calls = [];
   const values = new Map(stored ? [['passiton-paypal-sandbox:buyer', JSON.stringify(stored)]] : []);
@@ -47,7 +47,7 @@ async function harness({ signedIn = true, stored, status = 'created', configFail
         ? { error: 'Kontot är inte tillagt som PayPal-testare.' }
         : { environment: 'sandbox', clientId: 'public-client', amount: '10.00', currency: 'SEK' } };
       return { ok: true, json: async () => ({ orderId: 'TESTORDER123456789', status: body.action === 'create' ? 'created' : status,
-        flowVersion, releaseStatus: body.action === 'release' ? 'accepted' : releaseStatus, captureId: status === 'completed' ? 'CAPTURE123' : null }) };
+        flowVersion, payoutStatus, releaseStatus: body.action === 'release' ? 'accepted' : releaseStatus, captureId: status === 'completed' ? 'CAPTURE123' : null }) };
     }
   };
   await vm.runInNewContext(source, context);
@@ -98,7 +98,22 @@ test('completed delayed test enables release, accepted request is never called p
   await h.element('sandbox-release').handlers.click();
   assert.equal(h.calls.filter(c=>c.action==='release').length,1);
   assert.equal(h.element('sandbox-release').disabled,true);
-  assert.match(h.element('sandbox-status').textContent,/inte en bekräftelse på slutförd utbetalning/);
+  assert.match(h.element('sandbox-status').textContent,/Slutstatusen är oklar/);
+});
+test('checking an accepted release displays only the verified payout outcome and keeps release disabled', async () => {
+  for (const [payoutStatus, expected] of [
+    ['SUCCESS', /frigörandet till säljaren är slutfört/],
+    ['PROCESSING', /behandlar frigörandet/],
+    ['FAILED', /frigörandet misslyckades/],
+    ['UNRECOGNIZED', /Slutstatusen är oklar/]
+  ]) {
+    const h = await harness({ stored: { requestId: 'req', orderId: 'TESTORDER123456789' },
+      status: 'completed', flowVersion: 2, releaseStatus: 'accepted', payoutStatus });
+    await h.element('sandbox-check').handlers.click();
+    assert.match(h.element('sandbox-status').textContent, expected);
+    assert.equal(h.element('sandbox-release').disabled, true);
+    assert.deepEqual(h.calls.map(call => call.action), ['config', 'status', 'status']);
+  }
 });
 test('legacy and uncertain release stay disabled after reload', async () => {
   for(const settings of [{flowVersion:1},{flowVersion:2,releaseStatus:'requested'}]) {

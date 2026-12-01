@@ -35,7 +35,12 @@
     if (result.status === 'completed') {
       $('paypal-buttons').hidden = true;
       if (result.flowVersion !== 2) message('Testbetalningen är bekräftad från den äldre versionen. Välj Nytt test för avgift och fördröjd utbetalning.');
-      else if (result.releaseStatus === 'accepted') message('PayPal har tagit emot frigörandet. Kontrollera att pengarna når säljarens sandboxkonto. Detta är inte en bekräftelse på slutförd utbetalning.');
+      else if (result.releaseStatus === 'accepted') {
+        if (result.payoutStatus === 'SUCCESS') message('PayPal sandbox bekräftar att frigörandet till säljaren är slutfört.');
+        else if (['PROCESSING', 'PENDING'].includes(result.payoutStatus)) message('PayPal behandlar frigörandet. Välj Kontrollera betalningen igen om en stund.');
+        else if (result.payoutStatus === 'FAILED') message('PayPal rapporterar att frigörandet misslyckades. Kontrollera den befintliga transaktionen i PayPal sandbox.', true);
+        else message('PayPal har tagit emot frigörandet. Slutstatusen är oklar. Kontrollera betalningen igen eller stäm av i PayPal sandbox.');
+      }
       else if (result.releaseStatus === 'requested') message('Frigörandet har påbörjats men resultatet är osäkert. Välj Kontrollera betalningen för att läsa status. Om den förblir oklar, stäm av den befintliga transaktionen i PayPal sandbox.');
       else if (demoId) message('Betalningen är bekräftad: ' + result.amount + ' SEK. Plattformsavgift: ' + Number(result.platformFee).toFixed(2) + ' SEK. Bekräfta när du har kontrollerat värdebeviset.');
       else message('Testbetalningen är bekräftad: 10,00 SEK. Plattformsavgift: 1,00 SEK. Ordern använder fördröjd utbetalning. Kontrollera innehållet belopp hos säljaren innan du frigör det. PayPal frigör automatiskt efter 28 dagar.');
@@ -181,6 +186,7 @@
   $('sandbox-check').addEventListener('click', async () => {
     if (busy) return;
     busy = true; $('sandbox-check').disabled = true;
+    message('Hämtar aktuell status …');
     try { await check(); } catch (error) { message(error.message, true); }
     finally { busy = false; $('sandbox-check').disabled = !attempt?.orderId; }
   });

@@ -188,12 +188,12 @@ export async function handleRequest(request, { env, fetchImpl = fetch, now = () 
       });
     }
     if (!(await sellerStatus()).ready) throw new HttpError(409, 'Slutför säljaranslutningen och bekräfta säljarens e-post i sandbox först.');
-    const summary = row => ({
+    const summary = (row, payoutStatus = null) => ({
       environment: 'sandbox', orderId: row.paypal_order_id, captureId: row.paypal_capture_id,
       status: row.status, amount: amount, currency: CURRENCY,
       platformFee: row.platform_fee_amount ?? '0.00', disbursementMode: row.disbursement_mode ?? 'INSTANT',
       releaseStatus: row.release_status ?? 'not_requested', releaseItemId: row.release_item_id ?? null,
-      flowVersion: row.flow_version ?? 1
+      flowVersion: row.flow_version ?? 1, payoutStatus
     });
     const validateOrder = (order, row) => {
       const units = order.purchase_units;
@@ -281,7 +281,7 @@ export async function handleRequest(request, { env, fetchImpl = fetch, now = () 
     };
     const payoutRoot = '/v1/payments/referenced-payouts-items';
     const validPayoutId = id => typeof id === 'string' && id.length <= 128 && /^[A-Za-z0-9_-]+={0,2}$/.test(id);
-    const verifiedPayout = item => item.reference_id === row.paypal_capture_id &&
+    const verifiedPayout = item => ORDER_ID.test(row.paypal_capture_id || '') && item?.reference_id === row.paypal_capture_id &&
       item.reference_type === 'TRANSACTION_ID' && validPayoutId(item.item_id);
     const markAccepted = async item => {
       const saved = await db(`${ownFilter}&id=eq.${row.id}&release_status=eq.requested`, 'PATCH', {
@@ -289,13 +289,26 @@ export async function handleRequest(request, { env, fetchImpl = fetch, now = () 
       });
       return saved[0] || await selectRow(`id=eq.${row.id}`);
     };
-    const refreshRelease = async () => {
-      if (!validPayoutId(row.release_item_id)) return row;
-      const details = await paypal(`${payoutRoot}/${row.release_item_id}`);
-      return verifiedPayout(details) && details.item_id === row.release_item_id ? markAccepted(details) : row;
+    const verifiedReleaseSummary = async item => {
+      const saved = row.release_status === 'accepted' ? row : await markAccepted(item);
+      if (!saved) throw new HttpError(503, 'Det sparade frigörandet kunde inte läsas.');
+      if (saved.release_status !== 'accepted' || saved.release_item_id !== item.item_id) return summary(saved);
+      const status = item.processing_state?.status;
+      return summary(saved, typeof status === 'string' && /^[A-Z_]{1,32}$/.test(status) ? status : null);
     };
-    if (input.action === 'status' && row.release_status === 'requested') {
-      return reply(200, summary(await refreshRelease()));
+    const refreshRelease = async () => {
+      if (!validPayoutId(row.release_item_id)) return summary(row);
+      let details;
+      try {
+        details = await paypal(`${payoutRoot}/${row.release_item_id}`);
+      } catch {
+        throw new HttpError(502, 'Utbetalningsstatusen kunde inte hämtas från PayPal sandbox. Välj Kontrollera betalningen igen.');
+      }
+      if (!verifiedPayout(details) || details.item_id !== row.release_item_id) return summary(row);
+      return verifiedReleaseSummary(details);
+    };
+    if (input.action === 'status' && ['requested', 'accepted'].includes(row.release_status)) {
+      return reply(200, await refreshRelease());
     }
     if (input.action === 'release') {
       if (input.confirm !== true) throw new HttpError(400, 'Bekräfta frigörandet av testpengarna.');
@@ -325,7 +338,7 @@ export async function handleRequest(request, { env, fetchImpl = fetch, now = () 
         reference_id: capture.id, reference_type: 'TRANSACTION_ID'
       }, `r${row.id.replaceAll('-', '')}`);
       // A successful HTTP response means accepted, not proof that the seller received funds.
-      if (verifiedPayout(payout)) return reply(200, summary(await markAccepted(payout)));
+      if (verifiedPayout(payout)) return reply(200, await verifiedReleaseSummary(payout));
       if ((payout.reference_id && payout.reference_id !== capture.id) ||
           (payout.reference_type && payout.reference_type !== 'TRANSACTION_ID')) {
         throw new HttpError(502, 'PayPals svar gäller en oväntad referens. Stäm av frigörandet i sandbox.');
@@ -346,7 +359,7 @@ export async function handleRequest(request, { env, fetchImpl = fetch, now = () 
       });
       if (!saved.length) return reply(200, summary(await selectRow(`id=eq.${row.id}`)));
       row = saved[0];
-      return reply(200, summary(await refreshRelease()));
+      return reply(200, await refreshRelease());
     }
     if (row.status === 'completed') return reply(200, summary(row));
     // GET first recovers a capture that succeeded even if its response/database write was lost.
