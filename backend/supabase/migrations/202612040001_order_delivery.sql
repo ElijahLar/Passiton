@@ -314,7 +314,7 @@ begin
   else raise exception 'Åtgärden är inte tillåten'; end if;
   insert into private.order_item_messages(dispute_id,role,body) values(d.id,'system',msg);
   if p_action not in ('withdraw','release') then perform private.order_item_event(i,'dispute_'||p_action); end if;
-end $;
+end $$;
 
 -- Participant/admin views contain only permitted rows; no identities or codes.
 create function public.order_delivery_page(p_admin boolean default false,p_filter text default 'all',
