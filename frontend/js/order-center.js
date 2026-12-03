@@ -1,9 +1,9 @@
 /* Participant order reads and the administration dialog share the server's order projection. */
 (() => {
   const el=id=>document.getElementById(id);
-  const sectionNames={overview:'Översikt',orders:'Order',payments:'Betalningar',disputes:'Dispyter',listings:'Annonsgranskning',users:'Användare',risk:'Riskärenden',audit:'Händelselogg'};
+  const sectionNames={overview:'Översikt',delivery:'Slutkontroll',orders:'Order',payments:'Betalningar',disputes:'Dispyter',listings:'Annonsgranskning',users:'Användare',risk:'Riskärenden',audit:'Händelselogg'};
   const labels={capturing:'Betalningar som behandlas',awaiting_final_balance_check:'Väntar på slutlig saldokontroll',reservation_minutes:'Reservationstid i minuter',number:'Ordernummer',status:'Status',order_status:'Orderstatus',payment:'Betalning',amount:'Belopp',price:'Pris',fee:'Avgift',brand:'Företag',face_value:'Värde',value:'Värde',created:'Skapad',created_at:'Skapad',updated_at:'Uppdaterad',date:'Datum',time:'Tid',total:'Summa',currency:'Valuta',delivery:'Leverans',role:'Roll',alias:'Motpart',items:'Orderrader',events:'Händelser',event:'Händelse',mode:'Läge',transaction:'Betalning',provider:'Leverantör',buyer:'Köpare',seller:'Säljare',listing:'Annons',checks:'Saldokontroller',reservations:'Reservationer',expires_at:'Reservation till',released_at:'Reservation avslutad',operations:'Betalningsåtgärder',payout_status:'Utbetalning',seller_contact:'Säljarens kontakt',buyer_contact:'Köparens kontakt',seller_amount:'Beräknat säljarbelopp',assignee:'Ansvarig',priority:'Prioritet',category:'Kategori',turnover:'Testomsättning',declined:'Nekade betalningar',escalated:'Eskalerade dispyter',notes:'Interna anteckningar',identity:'Identitet',restrictions:'Begränsningar',purchases:'Köp',sales:'Försäljningar',cases:'Ärenden',listings:'Annonser',risks:'Riskärenden',errors:'Tekniska fel',pending:'Väntar på betalning',paid:'Godkända betalningar',action:'Åtgärd',reason:'Motivering',account:'Konto',actor:'Utförd av',photo:'Fotogranskning',balance:'Saldokontroll',title:'Beskrivning'};
-  const statuses={not_enabled:'Ej aktiverad',pending_payment:'Väntar på betalning',processing:'Väntar på slutlig saldokontroll',capturing:'Betalning behandlas',cancelled:'Avbruten',failed:'Misslyckad',succeeded:'Godkänd i testläge',escalated:'Eskalerad',resolved:'Avslutad',refunded:'Återbetald i testläge',awaiting_final_balance_check:'Väntar på slutlig saldokontroll',not_ready:'Leverans ej påbörjad',pending:'Väntar',technical_error:'Tekniskt fel',reserved:'Reserverad',paid:'Betald i testläge',expired:'Utgången',passed:'Godkänd',approved:'Godkänd',rejected:'Avslagen',supplement:'Komplettering krävs',risk:'Riskmarkerad',open:'Öppet',closed:'Avslutat'};
+  const statuses={completed:'Slutförd',delivered:'Levererad',disputed:'Dispyt pågår',refund_required:'Återbetalning inväntas',simulated_released:'Simulerad utbetalning',on_hold:'Pausad',not_enabled:'Ej aktiverad',pending_payment:'Väntar på betalning',processing:'Väntar på slutlig saldokontroll',capturing:'Betalning behandlas',cancelled:'Avbruten',failed:'Misslyckad',succeeded:'Godkänd i testläge',escalated:'Eskalerad',resolved:'Avslutad',refunded:'Återbetald i testläge',awaiting_final_balance_check:'Väntar på slutlig saldokontroll',not_ready:'Leverans ej påbörjad',pending:'Väntar',technical_error:'Tekniskt fel',reserved:'Reserverad',paid:'Betald i testläge',expired:'Utgången',passed:'Godkänd',approved:'Godkänd',rejected:'Avslagen',supplement:'Komplettering krävs',risk:'Riskmarkerad',open:'Öppet',closed:'Avslutat'};
   const actions={risk_listing:'Öppna riskärende för annons',risk_order:'Öppna riskärende för order',risk_urgent:'Öppna högprioriterat riskärende',reverse_miss:'Återkalla betalningsmiss',cancel:'Avbryt order',reconcile:'Stäm av med PayPal',refund:'Återbetala i testläge',note:'Intern anteckning',block_buy:'Stoppa köp',allow_buy:'Tillåt köp',block_sell:'Stoppa annonser',allow_sell:'Tillåt annonser',block_offer:'Stoppa prisförslag',allow_offer:'Tillåt prisförslag',risk_open:'Öppna riskärende',risk_close:'Avsluta riskärende',pause_listing:'Pausa annons',user_note:'Anteckning om kontot'};
   let historyPage=0,historyVersion=0,adminVersion=0,section='overview',page=0;
   const review=el('lm-admin-panel'),disputes=el('disputes');
@@ -111,6 +111,7 @@
   }
   function leaveAdmin(){
     ++adminVersion;
+    window.passitonDelivery?.clear();
     if(review.parentNode===el('trade-tools'))reviewHome.append(review);
     if(disputes.parentNode===el('trade-tools')){disputeHome.insertBefore(disputes,disputeAnchor);disputes.classList.remove('active');}
     el('trade-results').replaceChildren();
@@ -120,11 +121,13 @@
     const tabs=el('trade-tabs'),controls=el('trade-controls'),tools=el('trade-tools');
     tabs.replaceChildren(...Object.entries(sectionNames).map(([k,v])=>{const b=button(v,()=>admin(k));b.setAttribute('aria-pressed',String(section===k));return b;}));
     controls.replaceChildren();tools.replaceChildren();
+    if(section==='delivery'){el('trade-results').replaceChildren();const host=node('div');host.className='p03-panel';tools.append(host);window.passitonDelivery.mount(host,true,'review');return;}
+    if(section==='disputes'){const host=node('div');host.className='p03-panel';tools.append(host);window.passitonDelivery.mount(host,true,'cases');}
     if(section==='disputes'){tools.append(disputes);disputes.classList.add('active');window.passitonLoadDisputes();}
     if(section==='listings'){tools.append(review);window.passitonListingManagement.refresh();}
     const search=node('input');search.type='search';search.placeholder='Sök';search.setAttribute('aria-label','Sök i '+sectionNames[section]);
     const filter=node('select');filter.setAttribute('aria-label','Statusfilter');
-    const filters=section==='disputes'?['open','escalated','resolved','risk']:section==='orders'?['pending_payment','capturing','processing','succeeded','failed','cancelled','refunded','risk','legacy','dispute']:section==='listings'?['pending','passed','supplement','approved','rejected','expired','risk']:['pending_payment','capturing','processing','succeeded','failed','cancelled','refunded','risk'];
+    const filters=section==='disputes'?['open','escalated','resolved','risk']:section==='orders'?['pending_payment','capturing','processing','completed','succeeded','failed','cancelled','refunded','risk','legacy','dispute']:section==='listings'?['pending','passed','supplement','approved','rejected','expired','risk']:['pending_payment','capturing','processing','succeeded','failed','cancelled','refunded','risk'];
     filter.add(new Option('Alla statusar',''));for(const value of filters)filter.add(new Option(statuses[value]||({legacy:'Äldre demoorder',dispute:'Aktiv dispyt'})[value],value));
     const from=node('input'),to=node('input');from.type=to.type='date';from.setAttribute('aria-label','Från datum');to.setAttribute('aria-label','Till datum');
     if(section!=='overview'){
@@ -172,7 +175,7 @@
     load();
   }
   function reset(){
-    ++historyVersion;historyPage=0;el('order-paypal-buttons').replaceChildren();leaveAdmin();window.passitonResetDisputes?.();state.lastOrder=null;state.checkoutItems=[];state.offerCheckoutId=null;
+    window.passitonDelivery?.clear();++historyVersion;historyPage=0;el('order-paypal-buttons').replaceChildren();leaveAdmin();window.passitonResetDisputes?.();state.lastOrder=null;state.checkoutItems=[];state.offerCheckoutId=null;
     el('purchase-list').replaceChildren();el('confirmation-copy').textContent='';el('confirmation-order-number').textContent='';el('stat-bought').textContent=el('stat-saved').textContent='0 kr';
   }
   window.passitonOrders={begin(){el('order-paypal-buttons').replaceChildren();el('checkout-form').querySelector('[type=submit]').hidden=false;},checkout,history,admin,leaveAdmin,reset};

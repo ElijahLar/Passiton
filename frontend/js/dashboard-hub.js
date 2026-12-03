@@ -197,6 +197,7 @@
   }
   function restorePanel() {
     if (!activeKey) return;
+    window.passitonDelivery?.clear();
     const panel = panels[activeKey];
     if(activeKey==='admin')window.passitonOrders.leaveAdmin();
     if (activeKey === 'orders') {
@@ -234,6 +235,7 @@
     if (key === 'orders') {
       panels.orders.classList.add('active');
       window.passitonLoadDisputes?.();
+      window.passitonDelivery?.mount(document.getElementById('p03-participant'));
     }
     if (key === 'offers') window.passitonPriceOffers?.refresh();
     if (key === 'commerce' || key === 'admin') window.passitonListingManagement?.refresh();

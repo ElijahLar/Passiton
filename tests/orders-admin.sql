@@ -68,6 +68,7 @@ begin
  perform private.checkout_maintenance();perform private.checkout_maintenance();
  assert (select status from private.orders where id=ord)='cancelled';
  perform set_config('request.jwt.claim.sub',admin_id::text,true);
+ perform public.paypal_order_step(orig,admin_id,'refund_read',null,'Godkänt Sandbox-test');
  perform public.paypal_order_step(orig,admin_id,'refunded','refund-id','Godkänt Sandbox-test');
  perform public.paypal_order_step(orig,admin_id,'refunded','refund-id','Upprepad begäran');
  assert (select count(*) from private.admin_audit_log where subject=orig and action='refund')=1;

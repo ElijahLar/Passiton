@@ -197,7 +197,7 @@
     } else if (item.related_entity_type === 'offer') {
       navTo('dashboard'); window.passitonHub?.open('offers');
 
-    } else if (item.related_entity_type==='order' && item.message?.includes('PI-')) {
+    } else if (item.related_entity_type==='order' && item.message?.includes('PI-') && !item.title?.includes('Presentkort') && !item.title?.includes('Slutkontrollen')) {
       navTo('dashboard');window.passitonHub?.open('commerce');
     } else if (item.related_entity_type === 'dispute' || item.related_entity_type === 'order') {
       navTo('dashboard'); window.passitonHub?.open('orders');

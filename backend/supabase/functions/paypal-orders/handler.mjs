@@ -31,7 +31,7 @@ export async function handleOrder(request, env, http = fetch) {
       return res.json();
     };
     let row = await step(action === 'refund' ? 'refund_read' : action === 'cancel' ? 'cancel' : 'read');
-    if (action === 'cancel' || ['refunded','cancelled','failed'].includes(row.status) || (row.status==='processing' && action!=='refund')) return reply({status:row.status});
+    if (action === 'cancel' || ['refunded','cancelled','failed'].includes(row.status) || (['processing','completed'].includes(row.status) && action!=='refund')) return reply({status:row.status});
     recordError = () => step('error');
     const oauth = await http(sandbox+'/v1/oauth2/token',{method:'POST',headers:{Authorization:'Basic '+btoa(env.PAYPAL_SANDBOX_CLIENT_ID+':'+env.PAYPAL_SANDBOX_CLIENT_SECRET),'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials'});
     if (!oauth.ok) throw Error('PayPal-inloggningen misslyckades');
