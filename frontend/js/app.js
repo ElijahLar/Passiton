@@ -151,7 +151,7 @@ function openProduct(id){
   $('#detail-status-icon').textContent=isInspectionListing?'!':'✓';
   $('#detail-status-label').textContent=card.isLive?(awaitingReview?(card.photoReviewStatus==='rejected'?'Fotobevis underkänt':'Inväntar fotogranskning'):'Fotobevis granskat'):card.isDemoListing?'Demoannons · ej publicerad':'Demokort';
   $('#detail-status').classList.toggle('not-verified',isInspectionListing);
-  $('#detail-seller-name').textContent=isOwnListing?'Du':card.isDemoListing?'Du':card.sellerName||'M. A.';
+  $('#detail-seller-name').textContent=isOwnListing?'Du':card.isDemoListing?'Du':'Säljare';
   $('#detail-seller-status').textContent=card.isLive?(isOwnListing?'Du är säljaren':'Identitet inte verifierad'):card.isDemoListing?'Demopost':'Exempelsäljare';
   $('#detail-seller-status').classList.toggle('not-verified',true);
   $('#fact-expiry').textContent = new Date(card.expiry).toLocaleDateString('sv-SE',{day:'numeric',month:'short',year:'numeric'});
@@ -175,9 +175,9 @@ function openProduct(id){
   $('#buy-now').textContent = awaitingReview?'Inväntar granskning':card.isDemoListing?'Demoannons kan inte köpas':`Köp nu · ${money(card.price)}`;
   $('#add-to-cart').disabled=Boolean(card.isDemoListing||awaitingReview);
   $('#add-to-cart').textContent=awaitingReview?'Ej tillgänglig än':card.isDemoListing?'Demoannons kan inte läggas i korgen':'Lägg i varukorgen';
-  if(!card.testListing&&!awaitingReview){
+  if((card.testListing||!card.saleVerified||isOwnListing)&&!awaitingReview){
     $('#buy-now').disabled=true;$('#add-to-cart').disabled=true;
-    $('#live-listing-notice').textContent=card.isLive?'Riktiga köp öppnar när betalningslösningen är ansluten.':'Detta är ett visningsexempel. Välj ett PassItOn Testkort för att prova kassan.';
+    $('#live-listing-notice').textContent='Välj ett granskat presentkort från en annan säljare för att betala i PayPal Sandbox.';
     $('#live-listing-notice').classList.remove('hidden');
   }
   window.passitonAnalytics?.track('passiton_view_listing', {
@@ -520,8 +520,8 @@ function beginCheckout(items,fromCart=false){
     navTo('cart');
     return;
   }
-  if(items.some(item=>!item.testListing)){
-    toast('Endast märkta testkort kan köpas. Riktiga betalningar är ännu inte aktiverade.');return;
+  if(items.some(item=>!item.listingId || item.testListing)){
+    toast('Välj ett granskat presentkort för att prova PayPal Sandbox.');return;
   }
   if($('#hub-dialog').open)window.passitonHub?.close();
   window.passitonOrders?.begin();
@@ -565,7 +565,7 @@ async function refreshMarketplaceListings(){
   if(!authClient)return;
   const today=new Date().toISOString().slice(0,10);
   const {data,error}=await authClient.from('gift_card_listings')
-    .select('id,seller_id,seller_name,brand,category,value,price,expires_on,created_at,status,photo_review_status,balance_checked_at,test_listing,sale_verified,gift_card_brands(balance_url)')
+    .select('id,seller_id,brand,category,value,price,expires_on,created_at,status,photo_review_status,balance_checked_at,test_listing,sale_verified,gift_card_brands(balance_url)')
     .eq('status','active')
     .gte('expires_on',today)
     .order('created_at',{ascending:false});
@@ -581,7 +581,6 @@ async function refreshMarketplaceListings(){
     id:`listing-${row.id}`,
     listingId:row.id,
     sellerId:row.seller_id,
-    sellerName:row.seller_name,
     photoReviewStatus:row.photo_review_status,
     balanceCheckedAt:row.balance_checked_at,
     saleVerified:row.sale_verified,

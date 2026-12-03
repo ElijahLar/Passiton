@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Use a disposable test database with a synthetic card and two distinct test buyers.
+# Use a disposable test database with a verified listing and two distinct test buyers.
 set -euo pipefail
 : "${TEST_DATABASE_URL:?Database URL for a migrated test project required}"
-: "${TEST_CARD:?Synthetic listing UUID required}"
+: "${TEST_CARD:?Verified listing UUID required}"
 : "${TEST_BUYER_A:?First test buyer UUID required}"
 : "${TEST_BUYER_B:?Second test buyer UUID required}"
 [[ "$TEST_BUYER_A" != "$TEST_BUYER_B" ]] || exit 2
@@ -35,10 +35,9 @@ fi
 order_id=$(head -n 1 "$results/$winner")
 psql "$TEST_DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -v buyer="$buyer" -v order_id="$order_id" <<'SQL'
 begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', :'buyer', true) as jwt_subject \gset
-select public.mock_checkout(:'order_id'::uuid,'cancelled');
+set local role service_role;
+select public.paypal_order_step(:'order_id'::uuid,:'buyer'::uuid,'cancel');
 commit;
 SQL
 grep -qi 'reserverat' "$results/$loser.err"
-echo 'OK: one reservation, one conflict, synthetic card released.'
+echo 'OK: one reservation, one conflict, verified listing released.'

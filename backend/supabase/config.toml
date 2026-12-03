@@ -4,3 +4,6 @@ project_id = "passiton"
 # This also supports projects using the newer JWT signing keys.
 [functions.paypal-sandbox]
 verify_jwt = false
+
+[functions.paypal-orders]
+verify_jwt = false

@@ -636,7 +636,7 @@
       <div class="page-width checkout-page">
         <div class="section-intro">
           <h1>Din varukorg.</h1>
-          <p>Granska din korg innan du fortsätter till demo-kassan.</p>
+          <p>Granska din korg innan du fortsätter till PayPal Sandbox.</p>
         </div>
         <div class="checkout-layout cart-layout">
           <div id="cart-items" class="cart-items" aria-live="polite"></div>
@@ -644,8 +644,8 @@
             <h2>Din beställning</h2>
             <div class="summary-line"><span>Antal presentkort</span><strong id="cart-item-count">0</strong></div>
             <div class="summary-line summary-total"><span>Summa</span><strong id="cart-total">0 kr</strong></div>
-            <p class="demo-note">Demo: inget belopp dras och ingen kod skickas.</p>
-            <button id="checkout-from-cart" class="primary-cta" type="button">Till demo-kassan</button>
+            <p class="demo-note">Betala med testpengar i PayPal Sandbox.</p>
+            <button id="checkout-from-cart" class="primary-cta" type="button">Till PayPal Sandbox</button>
           </aside>
         </div>
       </div>
@@ -655,21 +655,18 @@
       <div class="page-width checkout-page">
         <div class="section-intro">
           <h1>Slutför din beställning.</h1>
-          <p>Endast märkta testannonser kan köpas. Inga riktiga betalningar görs.</p>
+          <p>Betala med ett testkonto i PayPal Sandbox.</p>
         </div>
         <div class="checkout-layout">
           <form id="checkout-form" class="checkout-form">
             <section class="checkout-section">
               <h2>Testbetalning</h2><p id="checkout-account"></p>
-              <label>Simulera betalningsresultat
-                <select id="mock-result"><option value="paid">Godkänd betalning</option><option value="failed">Nekad betalning</option>
-                <option value="cancelled">Avbruten betalning</option><option value="technical_error">Tekniskt fel</option></select>
-              </label><p id="checkout-feedback" role="status"></p>
+              <div id="order-paypal-buttons"></div><p id="checkout-feedback" role="status"></p>
             </section>
-            <p class="checkout-disclaimer" role="note">Det här är en simulerad kassa. Ingen betalning dras, inga kortuppgifter sparas och inget presentkort levereras.</p>
+            <p class="checkout-disclaimer" role="note">Betalningen använder testpengar. Presentkortskoden förblir låst.</p>
             <div class="checkout-actions">
               <button class="secondary-cta" type="button" data-nav="cart">Tillbaka till varukorgen</button>
-              <button class="primary-cta" type="submit">Reservera testkort</button>
+              <button class="primary-cta" type="submit">Reservera och fortsätt till PayPal</button>
             </div>
           </form>
           <aside class="checkout-summary">
@@ -687,9 +684,9 @@
         <div class="order-confirmation">
           <span class="order-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
           <h1>Tack för din beställning!</h1>
-          <p class="order-status">Demoorder registrerad</p>
-          <p id="confirmation-copy">Tack. Din demoorder är klar.</p>
-          <p class="checkout-disclaimer">Ingen riktig betalning har genomförts och inget presentkort har skickats. Dina demoinköp finns nu under Mina köp.</p>
+          <p class="order-status">Betalning bekräftad i PayPal Sandbox</p>
+          <p id="confirmation-copy"></p>
+          <p class="checkout-disclaimer">Följ ordern under Mina köp. Presentkortskoden förblir låst.</p>
           <div class="order-reference"><span>Ordernummer</span><strong id="confirmation-order-number">—</strong></div>
           <div class="checkout-actions">
             <button class="primary-cta" type="button" id="view-order-history">Visa mina köp</button>
