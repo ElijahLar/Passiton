@@ -15,8 +15,11 @@
     host.replaceChildren();
     if(!uid)return;
     const current=()=>version===generation&&state.user?.id===uid&&host.isConnected;
-    const section=node('section');section.className='dash-section';
-    const title=node('h2',admin?(filter==='cases'?'PayPal-dispyter':'Slutkontroll och leverans'):'Dina presentkort · PayPal Sandbox');
+    const section=node('section');section.className='listing-management p03-orders';
+    const title=node('h2',admin?(filter==='cases'?'PayPal-dispyter':'Slutkontroll och leverans'):'Dina presentkort');
+    const header=node('div');header.className='lm-header';
+    const intro=node('div');intro.append(title,node('p',admin?'Granska kort och hantera ärenden från PayPal Sandbox.':'Följ dina köp och försäljningar samt eventuella dispyter.'));
+    header.append(intro);
     const tools=node('div');tools.className='dispute-actions';
     const result=node('div');result.className='delivery-grid';
     const feedback=node('p');feedback.setAttribute('role','status');
@@ -26,7 +29,7 @@
     const refresh=async()=>{if(current())await load();};
     tools.append(button('Uppdatera',refresh));
     if(admin){const field=node('input');field.type='search';field.placeholder='Ordernummer eller företag';field.setAttribute('aria-label','Sök order');tools.append(field,button('Sök',async()=>{search=field.value;page=0;await load();}));}
-    section.append(title,node('p','Testläge: inga riktiga säljarutbetalningar. Koder och bildbevis visas endast för behöriga.'),tools,feedback,result);
+    section.append(header,tools,feedback,result);
     host.append(section);
     const action=async(name,args)=>{await rpc(name,args);await refresh();};
     const secret=async(row,box,asAdmin)=>{
@@ -81,31 +84,37 @@
     function render(row){
       const box=node('details');box.className='lm-item delivery-card';
       const summary=node('summary');summary.className='delivery-card-summary';
-      summary.append(node('strong',row.brand+'-presentkort'),node('span',(row.role==='buyer'?'Köp':row.role==='seller'?'Försäljning':'Order')+' · '+money(row.price)+' · Värde '+money(row.value)));
-      const badge=node('span',status(row.delivery));badge.className='order-status';summary.append(badge);
-      summary.append(node('small',row.delivered_at?'Levererat '+new Date(row.delivered_at).toLocaleDateString('sv-SE'):row.created_at?'Beställd '+new Date(row.created_at).toLocaleDateString('sv-SE'):'Order '+row.number));
-      if(row.case)summary.append(node('small','Dispyt: '+status(row.case.status)));
-      if(row.review_deadline&&row.delivery==='delivered'){const clock=node('small');clock.dataset.p03Deadline=row.review_deadline;summary.append(clock);}
+      const top=node('div');top.className='lm-row';
+      const lead=node('div');lead.append(node('strong',row.brand+' presentkort'),node('p',(row.role==='buyer'?'Köp':row.role==='seller'?'Försäljning':'Order')+' · '+money(row.price)));
+      const badge=node('span',status(row.delivery));badge.className='lm-tag';top.append(lead,badge);
+      const facts=node('div');facts.className='lm-row lm-controls delivery-card-facts';
+      const fact=(label,value)=>{const item=node('span');item.append(node('small',label+' '),node('strong',value));facts.append(item);};
+      fact('Värde',money(row.value));
+      const date=row.delivered_at||row.created_at;
+      if(date)fact(row.delivered_at?'Levererat':'Beställt',new Date(date).toLocaleDateString('sv-SE'));
+      if(row.case){const tag=node('span','Dispyt · '+status(row.case.status));tag.className='delivery-case-tag';facts.append(tag);}
+      if(row.review_deadline&&row.delivery==='delivered'){const clock=node('span');clock.dataset.p03Deadline=row.review_deadline;facts.append(clock);}
+      summary.append(top,facts);
       box.append(summary);
-      const content=node('div');content.className='dispute-info';box.append(content);
-      content.append(node('p','Giltigt till '+(row.expires_on||'okänt')));
-      const secretHost=node('section');secretHost.className='p03-secret-host';content.append(secretHost);
+      const content=node('div');content.className='delivery-card-content';box.append(content);
+      const meta=node('p','Giltigt till '+(row.expires_on||'okänt')+' · Order '+row.number);meta.className='delivery-card-meta';content.append(meta);
+      const secretHost=node('section');secretHost.className='p03-secret-host';
+      if(row.can_review||row.can_reveal)content.append(secretHost);
       if(row.balance_url&&/^https:\/\//i.test(row.balance_url)){
         const link=node('a','Öppna företagets saldokontroll');link.href=row.balance_url;link.target='_blank';link.rel='noopener noreferrer';content.append(link);
       }
       if(row.review_deadline){
-        const clock=node('p');clock.dataset.p03Deadline=row.review_deadline;
-        clock.textContent='Kontrollperiod till '+new Date(row.review_deadline).toLocaleString('sv-SE');
-        if(row.delivery==='delivered')content.append(clock);
+        if(row.delivery==='delivered')content.append(node('p','Du kan kontrollera presentkortet och öppna en dispyt under kontrollperioden.'));
       }
       if(row.can_review){
         const reveal=button('Visa kod för slutkontroll',()=>secret(row,secretHost,true));reveal.dataset.secretToggle='';secretHost.append(reveal);
+        const reviewForm=node('div');reviewForm.className='delivery-review-form';reviewForm.append(node('h3','Slutkontroll'));
         const amount=node('input');amount.type='number';amount.min='0';amount.step='0.01';amount.placeholder='Kontrollerat saldo';amount.setAttribute('aria-label','Kontrollerat saldo');
         const expiry=node('input');expiry.type='date';expiry.setAttribute('aria-label','Kontrollerad giltighetstid');
         const note=node('textarea');note.maxLength=500;note.placeholder='Motivering utan kortuppgifter';note.setAttribute('aria-label','Motivering');
-        content.append(amount,expiry,note);
+        reviewForm.append(amount,expiry,note);content.append(reviewForm);
         for(const [decision,label] of [['approve','Godkänn och leverera'],['reject','Neka slutkontroll'],['retry','Kontroll ej möjlig – försök senare']]){
-          content.append(button(label,async()=>{
+          reviewForm.append(button(label,async()=>{
             if(decision==='approve'&&(!amount.value||!expiry.value))throw Error('Ange faktiskt kontrollerat saldo och giltighetstid');
             if(note.value.trim().length<3)throw Error('Ange motivering');
             if(decision==='approve'&&!confirm('Bekräfta att företagets saldokontroll är genomförd. Koden lämnas ut direkt.'))return;

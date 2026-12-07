@@ -172,6 +172,12 @@
         if(version!==adminVersion||uid!==state.user?.id)return;
         host.replaceChildren();
         let listTarget=host;
+        host.classList.toggle('trade-card-grid',['orders','disputes'].includes(section));
+        if(section==='disputes'){
+          const heading=node('div');heading.className='trade-list-heading';
+          heading.append(node('h2','Äldre demoärenden'),node('p','Tidigare demoorder och dispyter visas här.'));
+          host.append(heading);
+        }
         if(section==='listings'){
           const all=node('details');all.className='admin-all-listings';all.append(node('summary','Alla annonser och administrativa åtgärder'));
           host.append(all);listTarget=all;
@@ -195,33 +201,52 @@
           }
           const title=row.title||row.action||row.event||'Granskning';
           const box=node('details');box.className='lm-item admin-result';
-          const summary=node('summary');summary.append(node('strong',title));
+          const cardStyle=['orders','disputes'].includes(section);
+          if(cardStyle)box.classList.add('trade-result-card');
+          const summary=node('summary');
           const stateLabel=row.order_status||row.status||row.payment;
-          if(stateLabel)summary.append(node('span',statuses[stateLabel]||stateLabel));
+          if(cardStyle){
+            const top=node('div');top.className='lm-row';
+            const lead=node('div');lead.append(node('strong',title),node('p',section==='orders'?'Beställning':'Demoärende'));
+            top.append(lead);
+            if(stateLabel){const tag=node('span',statuses[stateLabel]||stateLabel);tag.className='lm-tag';top.append(tag);}
+            summary.append(top);
+            const facts=node('div');facts.className='lm-row lm-controls delivery-card-facts';
+            if(row.amount!=null){const amount=node('span');amount.append(node('small','Belopp '),node('strong',money(row.amount)));facts.append(amount);}
+            if(row.date){const date=node('span');date.append(node('small',section==='orders'?'Beställd ':'Öppnad '),node('strong',new Date(row.date).toLocaleDateString('sv-SE')));facts.append(date);}
+            if(row.priority){const priority=node('span',row.priority);priority.className='delivery-case-tag';facts.append(priority);}
+            summary.append(facts);
+          }else{
+            summary.append(node('strong',title));
+            if(stateLabel)summary.append(node('span',statuses[stateLabel]||stateLabel));
+          }
           box.append(summary);
-          const brief=node('p');brief.className='admin-result-brief';
-          brief.textContent=[row.brand,row.amount!=null?money(row.amount):null,row.date?new Date(row.date).toLocaleDateString('sv-SE'):null].filter(Boolean).join(' · ');
-          box.append(brief);
-          const more=node('details');more.className='admin-technical';more.append(node('summary','Tekniska detaljer'),display(row));box.append(more);
+          const actionHost=cardStyle?node('div'):box;
+          if(cardStyle){actionHost.className='trade-result-detail';box.append(actionHost);}
+          else{const brief=node('p');brief.className='admin-result-brief';brief.textContent=[row.brand,row.amount!=null?money(row.amount):null,row.date?new Date(row.date).toLocaleDateString('sv-SE'):null].filter(Boolean).join(' · ');box.append(brief);}
+          const more=node('details');more.className='admin-technical';more.append(node('summary','Tekniska detaljer'),display(row));actionHost.append(more);
           if(section==='overview'){
-            if(row.section)box.append(button('Öppna '+sectionNames[row.section],()=>admin(row.section)));}
-          if(section==='disputes'){box.append(button('Öppna ärendet',()=>window.passitonOpenLegacyOrder(row.id)));}
+            if(row.section)actionHost.append(button('Öppna '+sectionNames[row.section],()=>admin(row.section)));}
+          if(section==='disputes'){actionHost.append(button('Öppna ärendet',()=>window.passitonOpenLegacyOrder(row.id)));}
           else if(['legacy','dispute'].includes(filter.value)){
-            box.append(button('Visa äldre order och ärende',async()=>{admin('disputes');await window.passitonOpenLegacyOrder(row.id);}));
+            actionHost.append(button('Visa äldre order och ärende',async()=>{admin('disputes');await window.passitonOpenLegacyOrder(row.id);}));
           }else if(['orders','payments'].includes(section)){
-            box.append(button('Visa orderdetaljer',async()=>{const data=await rpc('admin_order_detail',{p_order:row.id});if(version===adminVersion)box.append(display(data));}));
+            actionHost.append(button('Visa orderdetaljer',async()=>{const data=await rpc('admin_order_detail',{p_order:row.id});if(version===adminVersion)actionHost.append(display(data));}));
           }
           const options=['legacy','dispute'].includes(filter.value)?[]:section==='users'?['block_buy','allow_buy','block_sell','allow_sell','block_offer','allow_offer','risk_open','risk_urgent','user_note']:
             section==='risk'&&row.type==='miss'?['reverse_miss']:section==='risk'&&row.type==='case'&&row.status==='open'?['risk_close']:section==='listings'&&row.status==='active'?['pause_listing','risk_listing']:
             ['orders','payments'].includes(section)?['note','risk_order',...(row.order_status==='pending_payment'?['cancel']:row.order_status==='capturing'?['reconcile']:row.provider==='paypal_sandbox'&&row.payment==='succeeded'?['refund']:[])]:[];
-          for(const action of options)box.append(button(actions[action],async()=>{
+          for(const action of options)actionHost.append(button(actions[action],async()=>{
             const reason=window.prompt(actions[action]+' – ange en intern motivering');if(!reason)return;
             if(['refund','reconcile'].includes(action)){const result=await payment(action,row.id,reason);toast(statuses[result.status]||result.status);}else await rpc('admin_trade_action',{p_subject:row.id,p_action:action,p_reason:reason});await load();
           }));
           listTarget.append(box);
         }
         if(!rows.length)listTarget.append(node('p','Inga träffar.'));
-        if(section!=='overview')pager(listTarget,page,rows.length,async n=>{page=n;await load();});
+        if(section!=='overview'){
+          const pagination=node('div');pagination.className='trade-pagination';listTarget.append(pagination);
+          pager(pagination,page,rows.length,async n=>{page=n;await load();});
+        }
       }catch(e){if(version===adminVersion)host.textContent='Kunde inte läsa vyn. '+e.message;}
     }
     load();

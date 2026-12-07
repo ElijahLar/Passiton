@@ -113,6 +113,7 @@
 
   function render(){
     renderList();
+    el('dispute-content').classList.toggle('hidden',!s.orders.length);
     const order=activeOrder(), d=activeCase();
     el('dispute-empty').classList.toggle('hidden',!!order);
     el('dispute-detail').classList.toggle('hidden',!order);
