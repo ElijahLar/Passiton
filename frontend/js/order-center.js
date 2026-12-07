@@ -32,24 +32,25 @@
     const role=first.role==='Köp'?'Köp':'Försäljning';
     const brands=[...new Set(items.map(i=>i.brand).filter(Boolean))];
     const name=brands.length===1?brands[0]+(brands[0].toLowerCase().endsWith('testkort')?'':'-presentkort'):brands.length>1?brands.slice(0,2).join(' och ')+(brands.length>2?' med flera':'')+'-presentkort':'presentkort';
-    const box=node('details');box.className='order-history-card';
-    const summary=node('summary');summary.className='order-history-summary';
-    const heading=node('strong',role+' av '+name);
-    const badge=node('span',statuses[o.status]||o.status);badge.className='order-status';
-    summary.append(heading,node('b',money(o.total)),badge);box.append(summary);
-    const detail=node('div');detail.className='order-history-detail';
-    const facts=node('dl');facts.className='order-brief-facts';
-    const fact=(label,value)=>{if(value==null)return;facts.append(node('dt',label),node('dd',value));};
-    fact('Summa',money(o.total));
+    const box=node('article');box.className='lm-item order-history-card';
+    const top=node('div');top.className='lm-row';
+    const heading=node('div');heading.append(node('strong',role+' av '+name),node('p',role+' · '+money(o.total)));
+    const badge=node('span',statuses[o.status]||o.status);badge.className='lm-tag';
+    top.append(heading,badge);box.append(top);
+    const detail=node('div');detail.className='lm-row lm-controls order-history-controls';
+    const facts=node('div');facts.className='order-history-facts';
+    const fact=(label,value)=>{if(value==null)return;const item=node('span');item.append(node('small',label+' '),node('strong',value));facts.append(item);};
     const value=items.reduce((sum,i)=>sum+Number(i.value??i.face_value??0),0);
-    if(value)fact('Presentkortens värde',money(value));
+    if(value)fact('Värde',money(value));
     if(role==='Försäljning'){
       const payout=items.reduce((sum,i)=>sum+Number(i.seller_amount??0),0);
       if(payout)fact('Din ersättning',money(payout));
     }
     const date=o.created_at||o.created||o.date;
     if(date)fact(o.status==='cancelled'||o.status==='pending_payment'?'Beställd':'Datum',new Date(date).toLocaleDateString('sv-SE'));
-    detail.append(facts,node('small','Order '+o.number));box.append(detail);
+    const ref=node('small','Order '+o.number);ref.className='order-history-reference';
+    detail.append(facts,ref);box.append(detail);
+    const actions=node('div');actions.className='lm-buttons order-history-actions';box.append(actions);
     return box;
   }
   function pager(host,current,count,change){
@@ -118,15 +119,16 @@
       if(version!==historyVersion||uid!==state.user?.id)return;
       host.replaceChildren();
       for(const o of rows){
-        const box=orderCard(o);
+        const box=orderCard(o),actions=box.querySelector('.order-history-actions');
         if(o.items[0].role==='Köp'&&['pending_payment','capturing'].includes(o.status)){
-          box.append(button('Kontrollera betalningen',async()=>{const result=await payment('capture',o.id);toast(statuses[result.status]);await history();}));
+          actions.append(button('Kontrollera betalningen',async()=>{const result=await payment('capture',o.id);toast(statuses[result.status]);await history();}));
           if(o.status==='pending_payment'){
             const target=node('div');
-            box.append(button('Fortsätt till PayPal',()=>paypalButtons(target,o.id,()=>history())),target,
+            actions.append(button('Fortsätt till PayPal',()=>paypalButtons(target,o.id,()=>history())),target,
               button('Avbryt reservation',async()=>{await payment('cancel',o.id);await history();}));
           }
         }
+        if(!actions.childElementCount)actions.remove();
         host.append(box);
       }
       if(!rows.length)host.append(node('p','Inga beställningar på denna sida.'));

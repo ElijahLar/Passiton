@@ -90,30 +90,41 @@
       : '<p class="lm-empty">Du har inga annonser ännu.</p>';
   }
   function adminHTML(row) {
+    const risks = (row.risks||[]).map(risk => `<li>${safe(risk)}</li>`).join('');
     return `<details class="lm-item lm-review-item" data-lm-review-id="${safe(row.listing_id)}">
       <summary class="lm-row"><div><strong>${safe(row.brand)} presentkort</strong>
         <p>Värde ${money(Number(row.face_value))} · Pris ${money(Number(row.asking_price))}</p>
-        <p>Inskickad ${new Date(row.submitted_at).toLocaleString('sv-SE')} · Giltigt till ${safe(row.expires_on)}</p>
-      </div><span class="lm-tag">Väntar</span></summary><div class="lm-review-detail">
-      <p>${safe(row.category)} · Säljarkonto ${safe(row.seller)}</p>
-      <p>${safe((row.risks||[]).join(' · '))}</p>
-      <p class="lm-proof-code">Förväntad kod i fotot: <strong>${safe(row.proof_code)}</strong></p>
-      <p class="lm-warning">Jämför kod, datum/klockslag och saldo med bilden. Ett foto bevisar inte att saldot faktiskt finns eller att koden är oanvänd.</p>
-      <p>${safe(row.method)} ${safe(row.notes)}</p>
-      ${row.balance_url ? `<a href="${safe(row.balance_url)}" target="_blank" rel="noopener noreferrer">Öppna officiell saldokontroll</a>` : 'Företaget saknar kontrollsida.'}
-      <div class="lm-check-fields"><button type="button" data-show-code>Visa kod och PIN för kontroll</button>
-      <label>Resultat<select name="result"><option value="unavailable">Kunde inte genomföras</option><option value="passed">Godkänd</option><option value="failed">Misslyckad</option></select></label>
-      <label>Kontrollerat saldo (kr)<input name="amount" type="number" min="0" step="0.01"></label>
-      <label>Verifierad giltighetstid, om tillgänglig<input name="expiry" type="date"></label>
-      <label><input type="checkbox" name="block">Spärra koden vid dokumenterat bedrägeri (kräver avslag)</label>
-      <label>Intern kommentar (utelämna kod och PIN)<textarea name="comment" maxlength="500"></textarea></label>
-      ${['Fotot och engångskoden stämmer','Företag och korttyp är godkända','Koden och eventuell PIN fungerar','Saldot motsvarar annonsens värde','Giltigheten kontrollerad där det är möjligt','Ingen blockerande risk eller dubblett'].map(label=>`<label><input type="checkbox" name="check"> ${label}</label>`).join('')}
-      </div><div class="lm-buttons">
-        <button class="secondary-cta lm-small" data-lm-proof="${safe(row.listing_id)}" ${row.photo_path ? '' : 'disabled'}>Visa privat fotobevis</button>
+        <p>Inskickad ${new Date(row.submitted_at).toLocaleDateString('sv-SE')} · Giltig till ${safe(row.expires_on)}</p>
+      </div><span class="lm-tag">Att granska</span></summary><div class="lm-review-detail">
+      ${risks ? `<div class="lm-review-risk"><strong>Kontrollera extra noga</strong><ul>${risks}</ul></div>` : ''}
+      <section class="lm-review-step"><h3>Fotot och kortuppgifterna</h3>
+        <p>Kontrollera att presentkortet, datumet och engångskoden syns på fotot.</p>
+        <p class="lm-proof-code">Engångskod som ska synas: <strong>${safe(row.proof_code)}</strong></p>
+        <div class="lm-buttons"><button class="secondary-cta lm-small" data-lm-proof="${safe(row.listing_id)}" ${row.photo_path ? '' : 'disabled'}>Visa fotobevis</button>
+        <button class="secondary-cta lm-small" type="button" data-show-code>Visa presentkortskod och PIN</button></div>
+        <p data-review-secret class="lm-review-secret" hidden></p>
+        <a data-enlarge hidden target="_blank" rel="noopener noreferrer">Öppna fotot i full storlek</a><img class="lm-proof-image" alt="Privat fotobevis för granskning" hidden>
+      </section>
+      <section class="lm-review-step"><h3>Kontroll hos företaget</h3>
+        <p>${safe(row.method)} ${safe(row.notes)}</p>
+        ${row.balance_url ? `<a href="${safe(row.balance_url)}" target="_blank" rel="noopener noreferrer">Öppna företagets saldokontroll ↗</a>` : '<p>Ingen saldokontroll på webben finns registrerad för företaget.</p>'}
+        <div class="lm-check-fields lm-review-fields"><label>Vad visade kontrollen?<select name="result"><option value="unavailable">Kunde inte kontrollera</option><option value="passed">Kortet fungerar och saldot stämmer</option><option value="failed">Kortet eller saldot stämmer inte</option></select></label>
+        <label>Kontrollerat saldo (kr)<input name="amount" type="number" min="0" step="0.01" placeholder="Ange belopp"></label>
+        <label>Giltighetstid, om den kunde kontrolleras<input name="expiry" type="date"></label></div>
+      </section>
+      <section class="lm-review-step"><h3>Checklista före beslut</h3>
+        <p>Bocka av det du faktiskt har kontrollerat. Alla punkter krävs för att godkänna annonsen.</p>
+        <div class="lm-review-checks">${['Fotot och engångskoden stämmer','Företaget och korttypen är godkända','Presentkortskoden och eventuell PIN fungerar','Saldot motsvarar annonsens värde','Giltighetstiden är kontrollerad där det är möjligt','Ingen blockerande risk eller dubblett finns'].map(label=>`<label><input type="checkbox" name="check"> <span>${label}</span></label>`).join('')}</div>
+        <label class="lm-review-comment">Intern anteckning (skriv aldrig kortkod eller PIN här)<textarea name="comment" maxlength="500" rows="3"></textarea></label>
+      </section>
+      <details class="lm-review-fraud"><summary>Misstänkt bedrägeri</summary>
+        <p>Om du avslår annonsen på grund av tydliga tecken på bedrägeri kan du även hindra att samma presentkortskod används i en ny annons. Välj detta endast när du har dokumenterat varför.</p>
+        <label><input type="checkbox" name="block"> Blockera koden från nya annonser</label></details>
+      <div class="lm-buttons lm-review-decisions">
         <button class="primary-cta lm-small" data-lm-decision="approved">Godkänn annons</button>
         <button class="secondary-cta lm-small" data-lm-decision="supplement">Begär komplettering</button>
         <button class="secondary-cta lm-small lm-danger" data-lm-decision="rejected">Avslå</button>
-      </div><a data-enlarge hidden target="_blank" rel="noopener noreferrer">Öppna fotot i full storlek</a><img class="lm-proof-image" alt="Privat fotobevis för granskning" hidden></div></details>`;
+      </div></div></details>`;
   }
   function renderAdmin() {
     adminPanel.classList.toggle('hidden', !admin);
@@ -248,11 +259,15 @@
       return;
     }
     if (control.hasAttribute?.('data-show-code')) {
+      const secret=reviewArticle.querySelector('[data-review-secret]');
+      if(!secret.hidden){secret.hidden=true;secret.textContent='';control.textContent='Visa presentkortskod och PIN';return;}
       const userId = state.user?.id;
       try {
         const data = await rpc('review_credentials',{p_listing:id});
-        if (userId && state.user?.id===userId && reviewArticle.isConnected)
-          window.alert(`Presentkortskod: ${data.code}${data.pin ? '\nPIN: '+data.pin : ''}`);
+        if (userId && state.user?.id===userId && reviewArticle.isConnected){
+          secret.textContent=`Presentkortskod: ${data.code}${data.pin ? ' · PIN: '+data.pin : ''}`;
+          secret.hidden=false;control.textContent='Dölj presentkortskod och PIN';
+        }
       } catch { note('Uppgifterna kunde inte öppnas.',true,adminStatus); }
       return;
     }
@@ -268,6 +283,9 @@
     const field = name => reviewArticle.querySelector(`[name="${name}"]`).value;
     const checks = [...reviewArticle.querySelectorAll('[name="check"]')].map(input=>input.checked);
     const amount = field('amount');
+    if(decision!=='rejected'&&reviewArticle.querySelector('[name="block"]').checked){
+      note('Blockera koden bara när du avslår annonsen för misstänkt bedrägeri.',true,adminStatus);return;
+    }
     if (decision==='approved' && (checks.includes(false) || field('result')!=='passed' || !amount || Number(amount)!==Number(row.face_value))) {
       note('Fyll i kontrollen och stäm av samtliga sex punkter.',true,adminStatus);return;
     }
@@ -282,6 +300,14 @@
   // The two panels are siblings, so both need to receive their own click events.
   root.addEventListener('click', handleClick);
   adminPanel.addEventListener('click', handleClick);
+  adminList.addEventListener('toggle',event=>{
+    const card=event.target.closest?.('[data-lm-review-id]');
+    if(!card||card.open)return;
+    const secret=card.querySelector('[data-review-secret]');
+    if(secret){secret.hidden=true;secret.textContent='';}
+    const reveal=card.querySelector('[data-show-code]');
+    if(reveal)reveal.textContent='Visa presentkortskod och PIN';
+  },true);
 
   // The page is a classic multi-view SPA; the existing dashboard calls this hook.
   window.passitonListingManagement = { refresh };
