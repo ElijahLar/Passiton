@@ -4,7 +4,7 @@
 1. Säkerställ att Patch 02:s migration 202611300002_order_paypal.sql är installerad.
 2. Kör hela backend/supabase/migrations/202612040001_order_delivery.sql i Supabase SQL Editor. Kör inte äldre migrationer igen.
 3. Deploya paypal-orders från backend: `cd backend && npx supabase functions deploy paypal-orders --project-ref wcitckdgzjncglwymeks --no-verify-jwt`.
-4. Starta frontend från repots rot: `python3 -m http.server 8000`, öppna http://localhost:8000/frontend/.
+4. Starta frontend från repots rot: `python3 -m http.server 8000`, öppna http://localhost:8000/frontend/. Den lokala granskningsservern på `http://localhost:8765` stöds också efter deployment av `paypal-orders`.
 5. Kontrollera cronjobbet passiton-delivery-settlement. Befintlig Resend-funktion och mejlpreferenser återanvänds.
 
 ## Prova

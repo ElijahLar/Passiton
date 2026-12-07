@@ -4,6 +4,17 @@ import {handleOrder} from '../backend/supabase/functions/paypal-orders/handler.m
 
 const order='12345678-1234-1234-1234-123456789abc';
 const env={SUPABASE_URL:'https://db.example',PAYPAL_SANDBOX_ENABLED:'true',PAYPAL_SANDBOX_CLIENT_ID:'client',PAYPAL_SANDBOX_CLIENT_SECRET:'secret'};
+test('allows the local review server to complete CORS preflight',async()=>{
+  const configured={...env,PAYPAL_SANDBOX_ALLOWED_ORIGINS:'http://localhost:8000'};
+  for(const origin of ['http://localhost:8765','http://127.0.0.1:8765']){
+    const response=await handleOrder(new Request('https://fn.example',{method:'OPTIONS',headers:{Origin:origin}}),configured);
+    assert.equal(response.status,204);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin);
+  }
+  const blocked=await handleOrder(new Request('https://fn.example',{method:'OPTIONS',headers:{Origin:'https://untrusted.example'}}),configured);
+  assert.equal(blocked.status,403);
+  assert.equal(blocked.headers.get('Access-Control-Allow-Origin'),null);
+});
 function flow({remoteStatus='APPROVED',captureStatus='COMPLETED',value='85.00',action='capture',status='pending_payment',badUser=false}={}){
   const steps=[],calls=[];
   const amount={currency_code:'SEK',value};

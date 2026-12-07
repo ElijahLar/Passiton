@@ -2,12 +2,15 @@ const sandbox = 'https://api-m.sandbox.paypal.com';
 
 export async function handleOrder(request, env, http = fetch) {
   const origin = request.headers.get('Origin');
-  const allowed = (env.PAYPAL_SANDBOX_ALLOWED_ORIGINS || 'http://localhost:8000,http://127.0.0.1:8000').split(',').map(s => s.trim());
+  const allowed = new Set((env.PAYPAL_SANDBOX_ALLOWED_ORIGINS || 'http://localhost:8000,http://127.0.0.1:8000').split(',').map(s => s.trim()));
+  // The local review server uses 8765 even when the shared sandbox secret only lists 8000.
+  allowed.add('http://localhost:8765');
+  allowed.add('http://127.0.0.1:8765');
   const headers = {'Content-Type':'application/json', 'Vary':'Origin',
     'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info',
     'Access-Control-Allow-Methods':'POST, OPTIONS'};
   const reply = (body, status = 200) => Response.json(body, {status, headers});
-  if (origin && !allowed.includes(origin)) return reply({error:'Otillåtet ursprung'},403);
+  if (origin && !allowed.has(origin)) return reply({error:'Otillåtet ursprung'},403);
   if (origin) headers['Access-Control-Allow-Origin'] = origin;
   if (request.method === 'OPTIONS') return new Response(null,{status:204,headers});
   if (request.method !== 'POST') return reply({},405);
