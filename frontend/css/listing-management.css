@@ -43,6 +43,8 @@
   background: #fafaf8;
 }
 .lm-review-pause-note { margin-top: 1rem !important; color: #536254 !important; }
+.lm-review-item{padding:0;overflow:hidden}.lm-review-item>summary{cursor:pointer;list-style:none;padding:17px 20px}.lm-review-item>summary::-webkit-details-marker{display:none}.lm-review-item>summary:focus-visible{outline:2px solid currentColor;outline-offset:-3px}.lm-review-detail{border-top:1px solid var(--pio-line,#e9e8e3);padding:18px 20px}.lm-review-item .lm-check-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.lm-review-item .lm-check-fields label{min-width:0}.lm-review-item .lm-buttons{margin-top:16px}
+@media(max-width:680px){.lm-review-item .lm-check-fields{grid-template-columns:1fr}}
 @media (max-width: 680px) {
   .lm-admin-panel { margin-top: 1.25rem; }
 }

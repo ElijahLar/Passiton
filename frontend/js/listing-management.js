@@ -78,6 +78,7 @@
         <input class="lm-price" aria-label="Pris för ${safe(row.brand)}" type="number" min="1" step="0.01"
           max="${Number(row.value)}" value="${Number(row.price)}" ${editable ? '' : 'disabled'}>
       </label><div class="lm-buttons">
+        ${row.status === 'active' ? '<button class="secondary-cta lm-small" data-lm-open>Öppna annons</button>' : ''}
         ${editable ? '<button class="secondary-cta lm-small" data-lm-action="price">Spara pris</button>' : ''}
         ${action}
         ${removable ? '<button class="secondary-cta lm-small lm-danger" data-lm-action="remove">Ta bort</button>' : ''}
@@ -89,11 +90,11 @@
       : '<p class="lm-empty">Du har inga annonser ännu.</p>';
   }
   function adminHTML(row) {
-    return `<article class="lm-item" data-lm-review-id="${safe(row.listing_id)}">
-      <div class="lm-row"><div><strong>${safe(row.brand)} presentkort</strong>
+    return `<details class="lm-item lm-review-item" data-lm-review-id="${safe(row.listing_id)}">
+      <summary class="lm-row"><div><strong>${safe(row.brand)} presentkort</strong>
         <p>Värde ${money(Number(row.face_value))} · Pris ${money(Number(row.asking_price))}</p>
         <p>Inskickad ${new Date(row.submitted_at).toLocaleString('sv-SE')} · Giltigt till ${safe(row.expires_on)}</p>
-      </div><span class="lm-tag">Väntar</span></div>
+      </div><span class="lm-tag">Väntar</span></summary><div class="lm-review-detail">
       <p>${safe(row.category)} · Säljarkonto ${safe(row.seller)}</p>
       <p>${safe((row.risks||[]).join(' · '))}</p>
       <p class="lm-proof-code">Förväntad kod i fotot: <strong>${safe(row.proof_code)}</strong></p>
@@ -112,7 +113,7 @@
         <button class="primary-cta lm-small" data-lm-decision="approved">Godkänn annons</button>
         <button class="secondary-cta lm-small" data-lm-decision="supplement">Begär komplettering</button>
         <button class="secondary-cta lm-small lm-danger" data-lm-decision="rejected">Avslå</button>
-      </div><a data-enlarge hidden target="_blank" rel="noopener noreferrer">Öppna fotot i full storlek</a><img class="lm-proof-image" alt="Privat fotobevis för granskning" hidden></article>`;
+      </div><a data-enlarge hidden target="_blank" rel="noopener noreferrer">Öppna fotot i full storlek</a><img class="lm-proof-image" alt="Privat fotobevis för granskning" hidden></div></details>`;
   }
   function renderAdmin() {
     adminPanel.classList.toggle('hidden', !admin);
@@ -199,6 +200,11 @@
       return;
     }
     const sellerArticle = control.closest('[data-lm-id]');
+    if (sellerArticle && control.hasAttribute('data-lm-open')) {
+      window.passitonHub?.close?.();
+      openProduct('listing-' + sellerArticle.dataset.lmId);
+      return;
+    }
     if (sellerArticle && control.dataset.lmAction) {
       const id = sellerArticle.dataset.lmId;
       const action = control.dataset.lmAction;

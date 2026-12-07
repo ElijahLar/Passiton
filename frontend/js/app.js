@@ -460,7 +460,6 @@ function renderDashboard(){
   const myListings=[...myLiveListings,...state.listings];
   $('#stat-listed').textContent=myListings.length;
   window.passitonOrders?.history();
-  $('#listing-list').innerHTML=myListings.length?myListings.map(i=>activityHTML(i,'listing')).join(''):'<div class="empty-mini">Du har inga publicerade annonser ännu.</div>';
   updateBag();
   renderAccountState();
   window.passitonListingManagement?.refresh();
@@ -553,11 +552,6 @@ $('#checkout-form').addEventListener('submit',async event=>{
 });
 $('#view-order-history').addEventListener('click',()=>{navTo('dashboard');window.passitonHub.open('commerce');});
 
-
-$('#listing-list').addEventListener('click',e=>{
-  const listing=e.target.closest('[data-open-listing]');
-  if(listing)openProduct(listing.dataset.openListing);
-});
 
 let authClient=null;
 

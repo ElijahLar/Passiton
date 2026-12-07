@@ -18,7 +18,7 @@
     const section=node('section');section.className='dash-section';
     const title=node('h2',admin?(filter==='cases'?'PayPal-dispyter':'Slutkontroll och leverans'):'Dina presentkort · PayPal Sandbox');
     const tools=node('div');tools.className='dispute-actions';
-    const result=node('div');result.className='activity-list';
+    const result=node('div');result.className='delivery-grid';
     const feedback=node('p');feedback.setAttribute('role','status');
     let page=0,search='',busy=false,request=0;
     const button=(label,fn)=>{const b=node('button',label);b.type='button';b.className='secondary-cta inline-cta';b.onclick=async()=>{if(busy||!current())return;busy=true;b.disabled=true;feedback.textContent='';try{await fn();}catch(e){if(current())feedback.textContent=e.message||'Åtgärden misslyckades';}finally{busy=false;b.disabled=false;}};return b;};
@@ -31,12 +31,14 @@
     const action=async(name,args)=>{await rpc(name,args);await refresh();};
     const secret=async(row,box,asAdmin)=>{
       const uidAtClick=state.user?.id;
+      const existing=box.querySelector('.p03-secret');
+      if(existing){existing.remove();box.querySelector('[data-secret-toggle]').textContent=asAdmin?'Visa kod för slutkontroll':'Visa presentkortskod och PIN';return;}
       const data=await rpc('order_delivery_credentials',{p_item:row.id,p_admin:asAdmin});
       if(!current()||state.user?.id!==uidAtClick||!box.isConnected)return;
-      box.querySelector('.p03-secret')?.remove();
-      const p=node('div');p.className='p03-secret dispute-info';
-      p.append(node('p','Kod: '+data.code));if(data.pin)p.append(node('p','PIN: '+data.pin));
-      p.append(button('Dölj kod',()=>p.remove()));box.append(p);
+      const p=node('div');p.className='p03-secret';
+      const copy=(label,value)=>{const line=node('div');line.className='p03-secret-line';line.append(node('span',label),node('strong',value));const copied=node('span');copied.setAttribute('role','status');line.append(button('Kopiera '+label,async()=>{await navigator.clipboard.writeText(value);copied.textContent='Kopierad';setTimeout(()=>{if(copied.isConnected)copied.textContent='';},2500);}),copied);p.append(line);};
+      copy('Kod',data.code);if(data.pin)copy('PIN',data.pin);
+      box.querySelector('[data-secret-toggle]').textContent='Dölj kod';box.append(p);
     };
     async function thread(row,hostThread,offset=0){
       const c=row.case;
@@ -60,8 +62,8 @@
       if(c.can_post){
         const body=node('textarea');body.maxLength=2000;body.rows=3;body.placeholder='Skriv ett meddelande (inga koder eller PIN)';
         const file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.setAttribute('aria-label','Privat bildbevis, max 3 MB');
-        hostThread.append(body,file,node('small','Dölj personuppgifter och presentkortskoder i bilder. Max 3 MB.'));
-        hostThread.append(button('Skicka',async()=>{
+        const composer=node('div');composer.className='p03-composer';composer.append(body,file,node('small','Dölj personuppgifter och presentkortskoder i bilder. Max 3 MB.'));hostThread.append(composer);
+        composer.append(button('Skicka meddelande',async()=>{
           let path=null;const f=file.files?.[0];
           if(f){
             const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[f.type];
@@ -77,11 +79,17 @@
       }
     }
     function render(row){
-      const box=node('details');box.className='lm-item';
-      const summary=node('summary',row.number+' · '+row.brand+' · '+status(row.delivery));box.append(summary);
+      const box=node('details');box.className='lm-item delivery-card';
+      const summary=node('summary');summary.className='delivery-card-summary';
+      summary.append(node('strong',row.brand+'-presentkort'),node('span',(row.role==='buyer'?'Köp':row.role==='seller'?'Försäljning':'Order')+' · '+money(row.price)+' · Värde '+money(row.value)));
+      const badge=node('span',status(row.delivery));badge.className='order-status';summary.append(badge);
+      summary.append(node('small',row.delivered_at?'Levererat '+new Date(row.delivered_at).toLocaleDateString('sv-SE'):row.created_at?'Beställd '+new Date(row.created_at).toLocaleDateString('sv-SE'):'Order '+row.number));
+      if(row.case)summary.append(node('small','Dispyt: '+status(row.case.status)));
+      if(row.review_deadline&&row.delivery==='delivered'){const clock=node('small');clock.dataset.p03Deadline=row.review_deadline;summary.append(clock);}
+      box.append(summary);
       const content=node('div');content.className='dispute-info';box.append(content);
-      content.append(node('p',roles[row.role]+' · '+money(row.price)+' · Värde '+money(row.value)),
-        node('p','Giltig till: '+(row.expires_on||'Okänt')+' · Utbetalning: '+status(row.payout_status)));
+      content.append(node('p','Giltigt till '+(row.expires_on||'okänt')));
+      const secretHost=node('section');secretHost.className='p03-secret-host';content.append(secretHost);
       if(row.balance_url&&/^https:\/\//i.test(row.balance_url)){
         const link=node('a','Öppna företagets saldokontroll');link.href=row.balance_url;link.target='_blank';link.rel='noopener noreferrer';content.append(link);
       }
@@ -89,10 +97,9 @@
         const clock=node('p');clock.dataset.p03Deadline=row.review_deadline;
         clock.textContent='Kontrollperiod till '+new Date(row.review_deadline).toLocaleString('sv-SE');
         if(row.delivery==='delivered')content.append(clock);
-        else content.append(node('p','Kontrollperioden är avslutad eller pausad.'));
       }
       if(row.can_review){
-        content.append(button('Visa kod för slutkontroll',()=>secret(row,content,true)));
+        const reveal=button('Visa kod för slutkontroll',()=>secret(row,secretHost,true));reveal.dataset.secretToggle='';secretHost.append(reveal);
         const amount=node('input');amount.type='number';amount.min='0';amount.step='0.01';amount.placeholder='Kontrollerat saldo';amount.setAttribute('aria-label','Kontrollerat saldo');
         const expiry=node('input');expiry.type='date';expiry.setAttribute('aria-label','Kontrollerad giltighetstid');
         const note=node('textarea');note.maxLength=500;note.placeholder='Motivering utan kortuppgifter';note.setAttribute('aria-label','Motivering');
@@ -106,7 +113,7 @@
           }));
         }
       }
-      if(row.can_reveal)content.append(button('Visa presentkortskod och PIN',()=>secret(row,content,false)));
+      if(row.can_reveal){const reveal=button('Visa presentkortskod och PIN',()=>secret(row,secretHost,false));reveal.dataset.secretToggle='';secretHost.append(reveal);}
       if(row.can_confirm)content.append(button('Godkänn presentkort',async()=>{if(confirm('Har du kontrollerat saldo och giltighet? Detta avslutar kontrollperioden.'))await action('order_confirm_delivery',{p_item:row.id});}));
       if(row.can_dispute){
         const form=node('details');form.append(node('summary','Öppna en dispyt'));
@@ -117,9 +124,9 @@
       }
       const c=row.case;
       if(c){
-        content.append(node('h3','Dispyt · '+status(c.status)),node('p',reasons[c.reason]||c.reason));
-        const threadHost=node('div');content.append(threadHost);
-        if(c.can_read)content.append(button('Visa konversation',()=>thread(row,threadHost)));
+        const caseArea=node('section');caseArea.className='p03-case';caseArea.append(node('h3','Dispyt · '+status(c.status)),node('p',reasons[c.reason]||c.reason));content.append(caseArea);
+        const threadHost=node('div');threadHost.className='p03-thread';caseArea.append(threadHost);
+        if(c.can_read)caseArea.append(button('Visa konversation',()=>thread(row,threadHost)));
         if(c.can_escalate)content.append(button('Eskalera till PassItOn',()=>action('order_case_action',{p_case:c.id,p_action:'escalate'})));
         else if(c.status==='open'&&!admin)content.append(node('p','Eskalering är möjlig efter säljarens svar eller 24 timmar.'));
         if(c.can_withdraw)content.append(button('Dra tillbaka dispyt',async()=>{if(confirm('Detta godkänner kortet och frigör en simulerad utbetalning.'))await action('order_case_action',{p_case:c.id,p_action:'withdraw'});}));
@@ -134,7 +141,7 @@
         if(error)throw error;await refresh();if(current())feedback.textContent=status(data.status);
       }));
       if(row.delivery==='refund_required'&&!row.can_refund_order&&admin)content.append(node('p','Delåterbetalning kräver manuell hantering och ingår inte i denna patch.'));
-      box.addEventListener('toggle',()=>{if(!box.open){box.querySelector('.p03-secret')?.remove();}});
+      box.addEventListener('toggle',()=>{if(!box.open){box.querySelector('.p03-secret')?.remove();const toggle=box.querySelector('[data-secret-toggle]');if(toggle)toggle.textContent=row.can_review?'Visa kod för slutkontroll':'Visa presentkortskod och PIN';}});
       return box;
     }
     async function load(){
