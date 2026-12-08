@@ -44,6 +44,8 @@
     if (row.status === 'sold') return 'Såld';
     if (row.expires_on < today()) return 'Utgången';
     if (row.status === 'paused') return 'Pausad';
+    if (row.balance_status === 'supplement') return 'Komplettering krävs – skicka en ny annons med nytt foto';
+    if (row.balance_status === 'expired') return 'Väntar på ny saldokontroll';
     if (row.photo_review_status === 'pending') return 'Väntar på granskning';
     if (row.photo_review_status === 'rejected') return 'Underkänd';
     return 'Aktiv';
@@ -76,6 +78,7 @@
         <input class="lm-price" aria-label="Pris för ${safe(row.brand)}" type="number" min="1" step="0.01"
           max="${Number(row.value)}" value="${Number(row.price)}" ${editable ? '' : 'disabled'}>
       </label><div class="lm-buttons">
+        ${row.status === 'active' ? '<button class="secondary-cta lm-small" data-lm-open>Öppna annons</button>' : ''}
         ${editable ? '<button class="secondary-cta lm-small" data-lm-action="price">Spara pris</button>' : ''}
         ${action}
         ${removable ? '<button class="secondary-cta lm-small lm-danger" data-lm-action="remove">Ta bort</button>' : ''}
@@ -87,18 +90,41 @@
       : '<p class="lm-empty">Du har inga annonser ännu.</p>';
   }
   function adminHTML(row) {
-    return `<article class="lm-item" data-lm-review-id="${safe(row.listing_id)}">
-      <div class="lm-row"><div><strong>${safe(row.brand)} presentkort</strong>
+    const risks = (row.risks||[]).map(risk => `<li>${safe(risk)}</li>`).join('');
+    return `<details class="lm-item lm-review-item" data-lm-review-id="${safe(row.listing_id)}">
+      <summary class="lm-row"><div><strong>${safe(row.brand)} presentkort</strong>
         <p>Värde ${money(Number(row.face_value))} · Pris ${money(Number(row.asking_price))}</p>
-        <p>Inskickad ${new Date(row.submitted_at).toLocaleString('sv-SE')} · Giltigt till ${safe(row.expires_on)}</p>
-      </div><span class="lm-tag">Väntar</span></div>
-      <p class="lm-proof-code">Förväntad kod i fotot: <strong>${safe(row.proof_code)}</strong></p>
-      <p class="lm-warning">Jämför kod, datum/klockslag och saldo med bilden. Ett foto bevisar inte att saldot faktiskt finns eller att koden är oanvänd.</p>
-      <div class="lm-buttons">
-        <button class="secondary-cta lm-small" data-lm-proof="${safe(row.listing_id)}">Visa privat fotobevis</button>
-        <button class="primary-cta lm-small" data-lm-decision="approved">Godkänn foto</button>
+        <p>Inskickad ${new Date(row.submitted_at).toLocaleDateString('sv-SE')} · Giltig till ${safe(row.expires_on)}</p>
+      </div><span class="lm-tag">Att granska</span></summary><div class="lm-review-detail">
+      ${risks ? `<div class="lm-review-risk"><strong>Kontrollera extra noga</strong><ul>${risks}</ul></div>` : ''}
+      <section class="lm-review-step"><h3>Fotot och kortuppgifterna</h3>
+        <p>Kontrollera att presentkortet, datumet och engångskoden syns på fotot.</p>
+        <p class="lm-proof-code">Engångskod som ska synas: <strong>${safe(row.proof_code)}</strong></p>
+        <div class="lm-buttons"><button class="secondary-cta lm-small" data-lm-proof="${safe(row.listing_id)}" ${row.photo_path ? '' : 'disabled'}>Visa fotobevis</button>
+        <button class="secondary-cta lm-small" type="button" data-show-code>Visa presentkortskod och PIN</button></div>
+        <p data-review-secret class="lm-review-secret" hidden></p>
+        <a data-enlarge hidden target="_blank" rel="noopener noreferrer">Öppna fotot i full storlek</a><img class="lm-proof-image" alt="Privat fotobevis för granskning" hidden>
+      </section>
+      <section class="lm-review-step"><h3>Kontroll hos företaget</h3>
+        <p>${safe(row.method)} ${safe(row.notes)}</p>
+        ${row.balance_url ? `<a href="${safe(row.balance_url)}" target="_blank" rel="noopener noreferrer">Öppna företagets saldokontroll ↗</a>` : '<p>Ingen saldokontroll på webben finns registrerad för företaget.</p>'}
+        <div class="lm-check-fields lm-review-fields"><label>Vad visade kontrollen?<select name="result"><option value="unavailable">Kunde inte kontrollera</option><option value="passed">Kortet fungerar och saldot stämmer</option><option value="failed">Kortet eller saldot stämmer inte</option></select></label>
+        <label>Kontrollerat saldo (kr)<input name="amount" type="number" min="0" step="0.01" placeholder="Ange belopp"></label>
+        <label>Giltighetstid, om den kunde kontrolleras<input name="expiry" type="date"></label></div>
+      </section>
+      <section class="lm-review-step"><h3>Checklista före beslut</h3>
+        <p>Bocka av det du faktiskt har kontrollerat. Alla punkter krävs för att godkänna annonsen.</p>
+        <div class="lm-review-checks">${['Fotot och engångskoden stämmer','Företaget och korttypen är godkända','Presentkortskoden och eventuell PIN fungerar','Saldot motsvarar annonsens värde','Giltighetstiden är kontrollerad där det är möjligt','Ingen blockerande risk eller dubblett finns'].map(label=>`<label><input type="checkbox" name="check"> <span>${label}</span></label>`).join('')}</div>
+        <label class="lm-review-comment">Intern anteckning (skriv aldrig kortkod eller PIN här)<textarea name="comment" maxlength="500" rows="3"></textarea></label>
+      </section>
+      <details class="lm-review-fraud"><summary>Misstänkt bedrägeri</summary>
+        <p>Om du avslår annonsen på grund av tydliga tecken på bedrägeri kan du även hindra att samma presentkortskod används i en ny annons. Välj detta endast när du har dokumenterat varför.</p>
+        <label><input type="checkbox" name="block"> Blockera koden från nya annonser</label></details>
+      <div class="lm-buttons lm-review-decisions">
+        <button class="primary-cta lm-small" data-lm-decision="approved">Godkänn annons</button>
+        <button class="secondary-cta lm-small" data-lm-decision="supplement">Begär komplettering</button>
         <button class="secondary-cta lm-small lm-danger" data-lm-decision="rejected">Avslå</button>
-      </div><img class="lm-proof-image" alt="Privat fotobevis för granskning" hidden></article>`;
+      </div></div></details>`;
   }
   function renderAdmin() {
     adminPanel.classList.toggle('hidden', !admin);
@@ -128,7 +154,7 @@
     try {
       const [mine, canAdmin] = await Promise.all([
         authClient.from('gift_card_listings')
-          .select('id,brand,value,price,expires_on,status,photo_review_status,photo_review_reason,created_at')
+          .select('id,brand,value,price,expires_on,status,photo_review_status,photo_review_reason,balance_status,created_at')
           .eq('seller_id', userId).order('created_at', { ascending: false }).limit(200),
         rpc('is_passiton_admin', {})
       ]);
@@ -185,6 +211,11 @@
       return;
     }
     const sellerArticle = control.closest('[data-lm-id]');
+    if (sellerArticle && control.hasAttribute('data-lm-open')) {
+      window.passitonHub?.close?.();
+      openProduct('listing-' + sellerArticle.dataset.lmId);
+      return;
+    }
     if (sellerArticle && control.dataset.lmAction) {
       const id = sellerArticle.dataset.lmId;
       const action = control.dataset.lmAction;
@@ -218,25 +249,50 @@
         const img = reviewArticle.querySelector('.lm-proof-image');
         img.src = data.signedUrl;
         img.hidden = false;
+        const enlarge = reviewArticle.querySelector('[data-enlarge]');
+        enlarge.href=data.signedUrl;
+        enlarge.hidden=false;
       } catch (error) {
         console.error('Proof image could not be opened', error);
         note('Fotot kunde inte öppnas. Kontrollera Storage-policyn.', true, adminStatus);
       } finally { control.disabled = false; }
       return;
     }
+    if (control.hasAttribute?.('data-show-code')) {
+      const secret=reviewArticle.querySelector('[data-review-secret]');
+      if(!secret.hidden){secret.hidden=true;secret.textContent='';control.textContent='Visa presentkortskod och PIN';return;}
+      const userId = state.user?.id;
+      try {
+        const data = await rpc('review_credentials',{p_listing:id});
+        if (userId && state.user?.id===userId && reviewArticle.isConnected){
+          secret.textContent=`Presentkortskod: ${data.code}${data.pin ? ' · PIN: '+data.pin : ''}`;
+          secret.hidden=false;control.textContent='Dölj presentkortskod och PIN';
+        }
+      } catch { note('Uppgifterna kunde inte öppnas.',true,adminStatus); }
+      return;
+    }
     const decision = control.dataset.lmDecision;
-    if (!['approved', 'rejected'].includes(decision)) return;
-    const reason = decision === 'rejected'
-      ? window.prompt('Ange varför fotot avslås (minst 10 tecken). Skicka aldrig med själva presentkortskoden här.')
+    if (!['approved', 'rejected', 'supplement'].includes(decision)) return;
+    const reason = decision !== 'approved'
+      ? window.prompt('Ange vad säljaren behöver åtgärda (minst 10 tecken). Skicka aldrig med själva presentkortskoden här.')
       : null;
-    if (decision === 'rejected' && (reason === null || reason.trim().length < 10)) {
+    if (decision !== 'approved' && (reason === null || reason.trim().length < 10)) {
       if (reason !== null) note('Ange minst 10 tecken som förklaring.', true, adminStatus);
       return;
     }
-    if (decision === 'approved' && !window.confirm('Har du kontrollerat engångskoden, saldot och datumet på fotot? Godkänn endast fotobeviset, inte kortets giltighet.')) return;
+    const field = name => reviewArticle.querySelector(`[name="${name}"]`).value;
+    const checks = [...reviewArticle.querySelectorAll('[name="check"]')].map(input=>input.checked);
+    const amount = field('amount');
+    if(decision!=='rejected'&&reviewArticle.querySelector('[name="block"]').checked){
+      note('Blockera koden bara när du avslår annonsen för misstänkt bedrägeri.',true,adminStatus);return;
+    }
+    if (decision==='approved' && (checks.includes(false) || field('result')!=='passed' || !amount || Number(amount)!==Number(row.face_value))) {
+      note('Fyll i kontrollen och stäm av samtliga sex punkter.',true,adminStatus);return;
+    }
     await mutate(async () => {
-      await rpc('admin_review_listing', {
-        p_listing_id: id, p_decision: decision, p_reason: reason
+      await rpc('review_card', {
+        p_listing:id,p_decision:decision,p_reason:reason,p_block:reviewArticle.querySelector('[name="block"]').checked===true,p_checks:checks,p_result:field('result'),
+        p_amount:amount===''?null:Number(amount),p_expiry:field('expiry')||null,p_comment:field('comment')||null
       });
       page = 0;
     }, adminStatus);
@@ -244,6 +300,14 @@
   // The two panels are siblings, so both need to receive their own click events.
   root.addEventListener('click', handleClick);
   adminPanel.addEventListener('click', handleClick);
+  adminList.addEventListener('toggle',event=>{
+    const card=event.target.closest?.('[data-lm-review-id]');
+    if(!card||card.open)return;
+    const secret=card.querySelector('[data-review-secret]');
+    if(secret){secret.hidden=true;secret.textContent='';}
+    const reveal=card.querySelector('[data-show-code]');
+    if(reveal)reveal.textContent='Visa presentkortskod och PIN';
+  },true);
 
   // The page is a classic multi-view SPA; the existing dashboard calls this hook.
   window.passitonListingManagement = { refresh };
@@ -251,4 +315,56 @@
     authClient.auth.onAuthStateChange(() => queueMicrotask(refresh));
     authClient.auth.getSession().then(() => queueMicrotask(refresh)).catch(() => {});
   }
+})();
+
+(() => {
+  const panel=document.querySelector?.('#verification-config');
+  if (!panel) return;
+  const form=panel.querySelector('form');
+  const fields=form.elements;
+  const status=panel.querySelector('[role=status]');
+  let brands=[];
+  function showBrand() {
+    const brand=brands.find(row=>row.name===fields.brand.value);
+    if (!brand) return;
+    for (const [name,value] of Object.entries(brand)) {
+      const field=fields.namedItem(name);
+      if (!field) continue;
+      if (field.type==='checkbox') field.checked=value;
+      else field.value=value??'';
+    }
+  }
+  const clear = () => {
+    brands=[]; fields.brand.replaceChildren(); form.reset(); status.textContent='';
+    panel.open=false;
+  };
+  if(authClient) authClient.auth.onAuthStateChange((event)=>{
+    if(event==='SIGNED_OUT' || event==='SIGNED_IN') clear();
+  });
+  panel.addEventListener('toggle',async()=>{
+    if (!panel.open) return;
+    const userId=state.user?.id;
+    const {data,error}=await authClient.rpc('verification_admin_config');
+    if(!userId || userId!==state.user?.id || !panel.open)return;
+    if(error){status.textContent='Kunde inte läsa företagsregistret.';return;}
+    brands=data.brands; fields.days.value=data.days;
+    fields.brand.replaceChildren(...brands.map(b=>new Option(b.name,b.name)));
+    showBrand();
+  });
+  fields.brand.addEventListener('change',showBrand);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const config=Object.fromEntries(new FormData(form));
+    for (const name of ['digital','pin_required','ignore_spaces','ignore_hyphens']) config[name]=fields[name].checked;
+    try { new RegExp(config.code_pattern); new RegExp(config.pin_pattern); }
+    catch {status.textContent='Ange giltiga reguljära uttryck för kod och PIN.';return;}
+    if(config.status==='active' && !window.confirm('Har du verifierat den officiella kontrollmetoden och att kortet kan lösas in digitalt med kod och eventuell PIN?'))return;
+    const {error}=await authClient.rpc('save_verification_brand',{p_brand:fields.brand.value,p_days:Number(fields.days.value),p_data:config});
+    status.textContent=error?'Kontrollera uppgifterna och försök igen.':'Reglerna har sparats.';
+    if(!error){
+      Object.assign(brands.find(b=>b.name===fields.brand.value),config);
+      await loadVerifiedBrands();
+      await window.passitonListingManagement.refresh();
+    }
+  });
 })();

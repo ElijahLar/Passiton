@@ -48,6 +48,8 @@
     loadThread();
   };
 
+  let pendingOrder=null;
+  window.passitonOpenLegacyOrder=async id=>{pendingOrder=id;await load();};
   async function load({refresh=true}={}){
     const user=state.user;
     s.userId=user?.id||null;
@@ -62,20 +64,16 @@
     if(refresh)note('Laddar dina demoorder och ärenden…');
     try{
       await request('demo_settle_expired_orders');
-      const [o,d,a]=await Promise.all([
-        authClient.from('demo_orders').select('id,listing_id,buyer_id,seller_id,brand,card_value,price,status,delivered_at,review_deadline,created_at').order('created_at',{ascending:false}),
-        authClient.from('demo_disputes').select('id,order_id,buyer_id,seller_id,reason,status,outcome,opened_at,escalated_at,resolved_at').order('opened_at',{ascending:false}),
-        request('is_passiton_admin')
-      ]);
-      if(o.error)throw o.error;
-      if(d.error)throw d.error;
-      if(state.user?.id!==s.userId)return;
-      s.orders=o.data||[];
-      s.cases=d.data||[];
-      s.admin=Boolean(a);
-      s.fraudReviews=s.admin?(await request('demo_get_fraud_reviews'))||[]:[];
+      const adminView=el('trade-tools')?.contains(el('disputes'))===true;
+      const result=await request('legacy_case_center',{p_admin:adminView});
+      if(state.user?.id!==user.id || adminView!==el('trade-tools')?.contains(el('disputes')))return;
+      s.orders=result.orders;s.cases=result.cases;s.admin=adminView;
+      const fraud=s.admin?(await request('demo_get_fraud_reviews'))||[]:[];
+      if(state.user?.id!==user.id || adminView!==el('trade-tools')?.contains(el('disputes')))return;
+      s.fraudReviews=fraud;
       // A seller or buyer cannot open a case that has no matching authorized order.
       if(s.orderId&&!s.orders.some(x=>x.id===s.orderId))s.orderId=null;
+      if(pendingOrder&&s.orders.some(o=>o.id===pendingOrder)){s.orderId=pendingOrder;pendingOrder=null;}
       if(!s.orderId&&s.orders.length)s.orderId=s.orders[0].id;
       note('');
       render();
@@ -115,6 +113,7 @@
 
   function render(){
     renderList();
+    el('dispute-content').classList.toggle('hidden',!s.orders.length);
     const order=activeOrder(), d=activeCase();
     el('dispute-empty').classList.toggle('hidden',!!order);
     el('dispute-detail').classList.toggle('hidden',!order);
@@ -148,7 +147,7 @@
       el('dispute-thread-state').textContent=d.status==='escalated'?
         'Ärendet granskas av PassItOn.' : d.status==='resolved'?
         'Ärendet avslutades '+date(d.resolved_at)+'.' : 'Köparen och säljaren försöker lösa problemet.';
-      el('dispute-message-form').classList.toggle('hidden',d.status==='resolved');
+      el('dispute-message-form').classList.toggle('hidden',d.status==='resolved'||(s.admin&&!isBuyer&&state.user?.id!==d.seller_id&&d.status!=='escalated'));
       const escalate=el('dispute-escalate');
       const canEscalate=d.status==='open' &&
         (state.user?.id===d.buyer_id||state.user?.id===d.seller_id);
@@ -179,10 +178,7 @@
     if(!d){render();return;}
     const currentId=d.id;
     try{
-      const {data,error}=await authClient.from('demo_dispute_messages')
-        .select('id,dispute_id,author_id,kind,body,evidence_path,created_at')
-        .eq('dispute_id',d.id).order('created_at',{ascending:true});
-      if(error)throw error;
+      const data=await request('legacy_case_thread',{p_case:d.id});
       if(activeCase()?.id!==currentId)return;
       s.messages=data||[];
       render();

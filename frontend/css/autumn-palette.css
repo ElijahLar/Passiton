@@ -208,6 +208,10 @@ body::selection{background:var(--pio-yellow);color:var(--pio-brown)}
 .dispute-bubble.own{background:#FFE0AC;color:var(--pio-brown)}
 .dispute-bubble.other{background:var(--pio-paper)}
 .dispute-bubble.system{background:#FFF0D1}
+.order-history-card,.delivery-card,.admin-result{background:var(--pio-white);border-color:var(--pio-line);color:var(--pio-brown)}
+.order-status,.p03-secret,.admin-task{background:var(--pio-light-orange)!important;color:var(--pio-brown)!important}
+.p03-secret{border-color:var(--pio-line)}
+.admin-technical summary,.order-history-detail small{color:var(--pio-brown-soft)}
 
 /* Warm information pages and clear bottom navigation. */
 .info-steps article{border-color:var(--pio-line)}

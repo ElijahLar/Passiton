@@ -33,9 +33,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css" />
-  <link rel="stylesheet" href="css/listing-management.css" />
+  <link rel="stylesheet" href="css/listing-management.css?v=patch04b" />
   <link rel="stylesheet" href="css/price-offers.css" />
-  <link rel="stylesheet" href="css/dashboard-hub.css" />
+  <link rel="stylesheet" href="css/dashboard-hub.css?v=patch04c" />
   <link rel="stylesheet" href="css/notifications.css" />
   <link rel="stylesheet" href="css/privacy.css" />
   <link rel="stylesheet" href="css/autumn-palette.css" />
@@ -177,7 +177,7 @@
             <div id="gallery" class="gallery"></div>
             <section class="about-card">
               <h2>Om presentkortet</h2>
-              <p id="about-copy">Presentkortet kan användas i butik och online. Ett enkelt sätt att få mer för pengarna.</p>
+              <p id="about-copy">Presentkortet kan användas i butik och online. Ett enkelt sätt att få mer för pengarna.</p><a id="detail-balance-link" hidden target="_blank" rel="noopener noreferrer">Företagets officiella saldokontroll</a>
               <div class="fact-grid">
                 <div class="fact-item">
                   <svg viewBox="0 0 24 24"><path d="M7 2v4m10-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v15H3V6a2 2 0 0 1 2-2Z"/></svg>
@@ -269,13 +269,10 @@
               <label>Varumärke
                 <select id="sell-brand" required>
                   <option value="">Välj varumärke</option>
-                  <option>IKEA</option><option>Zalando</option><option>H&M</option><option>Elgiganten</option><option>Stadium</option><option>ICA</option><option>Åhléns</option><option>SJ</option>
                 </select>
               </label>
               <label>Kategori
-                <select id="sell-category" required>
-                  <option value="Hem">Hem & inredning</option><option value="Mode">Mode</option><option value="Elektronik">Elektronik</option><option value="Mat">Mat & dagligvaror</option><option value="Sport">Sport & fritid</option><option value="Resor">Resor & transport</option>
-                </select>
+                <input id="sell-category" readonly>
               </label>
             </div>
 
@@ -297,10 +294,13 @@
 
             <div class="form-section">
               <span class="form-step">03</span>
+              <div class="form-section-content">
               <h2>Verifiering</h2>
               <label>Presentkortskod <span class="field-note">(lagras privat)</span>
-                <input id="sell-code" type="text" placeholder="XXXX-XXXX-XXXX" autocomplete="off" maxlength="200" required>
-              </label>
+                <input id="sell-code" type="password" placeholder="XXXX-XXXX-XXXX" autocomplete="off" maxlength="200" required>
+              </label><label id="pin-label" hidden>PIN<input id="sell-pin" type="password" autocomplete="off" maxlength="80"></label>
+              <p id="brand-help" aria-live="polite"></p>
+              <p>Vi granskar fotot och saldot. Vid ett framtida riktigt köp kontrollerar vi saldot igen innan köparen får koden.</p>
               <div class="photo-proof-panel" aria-label="Fotobevis för annons">
                 <h3>Fotobevis med engångskod</h3>
                 <p>Generera din unika kod (giltig i 30 minuter). Skriv koden på en papperslapp och ta <strong>ett nytt foto</strong> där papperslappen, presentkortets saldo och aktuellt datum/klockslag syns tillsammans. Dölj kortnummer, PIN och inlösningskod.</p>
@@ -317,6 +317,7 @@
                 <p class="field-note">En människa granskar bilden. Fotot är privat och koden verifierar inte automatiskt presentkortets saldo eller giltighet.</p>
               </div>
               <label class="confirm-line"><input id="sell-confirm" type="checkbox" required><span>Jag bekräftar att presentkortet tillhör mig, är giltigt och inte är använt.</span></label>
+              </div>
             </div>
 
             <button id="sell-submit" class="primary-cta" type="submit">Skicka annons för granskning</button>
@@ -442,23 +443,22 @@
           </button>
           <button type="button" class="hub-card hub-card-admin hidden" data-hub-open="admin" aria-haspopup="dialog">
             <span class="hub-card-top"><span class="kicker">Endast administratörer</span><span class="hub-card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span></span>
-            <span class="hub-card-title">Granska inkomna annonser</span>
-            <span class="hub-card-description">Granska fotobevis och hantera annonser som väntar på beslut.</span>
+            <span class="hub-card-title">Administration</span>
+            <span class="hub-card-description">Granska annonser och hantera order, betalningar och riskärenden.</span>
             <span class="hub-card-arrow" aria-hidden="true">Utforska <span>↗</span></span>
           </button>
           <button type="button" class="hub-card hub-card-orders" data-hub-open="orders" aria-haspopup="dialog">
             <span class="hub-card-top"><span class="kicker">PassitOn Trygg Affär</span><span class="hub-card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span></span>
             <span class="hub-card-title">Order och dispyter</span>
-            <span class="hub-card-description">Se dina order, följ ärenden och hantera eventuella dispyter.</span>
+            <span class="hub-card-description">Se dina presentkort, följ leveranser och hantera dispyter.</span>
             <span class="hub-card-arrow" aria-hidden="true">Utforska <span>↗</span></span>
           </button>
         </div>
         <div id="hub-content-store" class="hub-content-store hidden">
+          <section id="trade-admin"><nav aria-label="Administration" id="trade-tabs"></nav><div id="trade-controls"></div><div id="trade-results" aria-live="polite"></div><div id="trade-tools"></div></section>
           <section id="hub-commerce" class="hub-portal-section">
-            <div class="dashboard-columns">
-          <section class="dash-section"><div class="dash-head"><h2>Mina köp</h2><span>Senaste först</span></div><div id="purchase-list" class="activity-list"></div></section>
-          <section class="dash-section"><div class="dash-head"><h2>Mina annonser</h2><span>Aktiva</span></div><div id="listing-list" class="activity-list"></div></section>
-        </div>
+            <div class="dashboard-columns hub-commerce-columns">
+          <section class="dash-section"><div class="dash-head"><span class="kicker">Din historik</span><h2>Köp och försäljningar</h2><p>Se belopp, presentkortsvärde och status för dina ordrar.</p></div><div id="purchase-list" class="activity-list"></div></section>
             <section id="listing-management" class="listing-management hidden" aria-label="Hantera annonser">
           <div class="lm-header">
             <div><span class="kicker">Dina försäljningar</span><h2>Hantera annonser</h2>
@@ -468,6 +468,7 @@
           <p id="lm-status" class="lm-message" role="status" aria-live="polite"></p>
           <div id="lm-own-list" class="lm-list"></div>
         </section>
+        </div>
           </section>
           <section id="price-offers-panel" class="price-offers-panel hidden" aria-label="Mina prisförslag">
           <div class="offer-panel-head">
@@ -523,9 +524,21 @@
           <section id="lm-admin-panel" class="listing-management lm-admin-panel hidden" aria-label="Administratörens granskningskö">
             <div class="lm-header"><div><span class="kicker">Endast administratörer</span>
               <h2>Granska inkomna annonser</h2>
-              <p>Granska bild och engångskod manuellt. Bilden verifierar inte kortets faktiska saldo.</p>
+              <p>Jämför fotot med engångskoden och dokumentera saldot hos utfärdaren.</p>
             </div></div>
             <p id="lm-admin-status" class="lm-message" role="status" aria-live="polite"></p>
+            <details id="verification-config"><summary>Företagsregister och granskningsregler</summary>
+              <form id="brand-config-form"><label>Företag<select name="brand"></select></label>
+              <label>Status<select name="status"><option value="candidate">Kandidat</option><option value="active">Aktivt</option><option value="paused">Pausat</option></select></label>
+              <label><input type="checkbox" name="digital">Digital inlösen med enbart kod och eventuell PIN har bekräftats</label>
+              <label>Kategori<input name="category" required></label><label>Officiell saldolänk<input type="url" name="balance_url"></label>
+              <label>Kontrollmetod<input name="method"></label><label>Giltighetsinformation<input name="validity_info"></label>
+              <label>Kodformat (reguljärt uttryck)<input name="code_pattern" required></label><label><input type="checkbox" name="pin_required">PIN krävs</label>
+              <label><input type="checkbox" name="ignore_spaces">Mellanslag saknar betydelse i kortnumret</label>
+              <label><input type="checkbox" name="ignore_hyphens">Bindestreck saknar betydelse i kortnumret</label>
+              <label>PIN-format<input name="pin_pattern" required></label><label>Intern granskningsinstruktion<textarea name="notes"></textarea></label>
+              <label>Kontrollens giltighet för alla företag (dagar)<input type="number" min="1" max="365" name="days" required></label>
+              <button class="secondary-cta">Spara granskningsregler</button></form><p role="status" id="config-status"></p></details>
             <div id="lm-admin-list" class="lm-list"></div>
             <div class="lm-pagination">
               <button type="button" id="lm-prev" class="secondary-cta lm-small">Föregående</button>
@@ -544,13 +557,14 @@
           <span class="kicker">PassItOn Trygg Affär · demo</span>
           <h1>Order &amp; dispyter.</h1>
           <p>En privat konversation mellan köpare och säljare. Om ni inte kommer överens kan ärendet eskaleras till PassItOn.</p>
-          <p class="dispute-demo-warning">Detta är en simulering. Inga pengar hålls, återbetalas eller betalas ut, och inga riktiga presentkortskoder levereras.</p>
+          <p class="dispute-demo-warning">PayPal Sandbox används för testbetalningar. Äldre demoärenden finns kvar nedan. Säljarutbetalningar är alltid simulerade; använd endast presentkort avsedda för test.</p>
         </div>
         <p id="dispute-notice" role="status" aria-live="polite" class="sell-form-message hidden"></p>
         <div id="dispute-guest-note" class="dispute-guest hidden">
           <h2>Logga in för att hantera dina ärenden</h2>
           <button type="button" class="secondary-cta inline-cta" data-nav="dashboard">Gå till Mitt PassItOn</button>
         </div>
+        <div id="p03-participant" class="p03-panel"></div>
         <div id="dispute-content" class="hidden">
           <div class="dispute-layout">
             <aside class="dispute-sidebar">
@@ -635,7 +649,7 @@
       <div class="page-width checkout-page">
         <div class="section-intro">
           <h1>Din varukorg.</h1>
-          <p>Granska din korg innan du fortsätter till demo-kassan.</p>
+          <p>Granska din korg innan du fortsätter till PayPal Sandbox.</p>
         </div>
         <div class="checkout-layout cart-layout">
           <div id="cart-items" class="cart-items" aria-live="polite"></div>
@@ -643,8 +657,8 @@
             <h2>Din beställning</h2>
             <div class="summary-line"><span>Antal presentkort</span><strong id="cart-item-count">0</strong></div>
             <div class="summary-line summary-total"><span>Summa</span><strong id="cart-total">0 kr</strong></div>
-            <p class="demo-note">Demo: inget belopp dras och ingen kod skickas.</p>
-            <button id="checkout-from-cart" class="primary-cta" type="button">Till demo-kassan</button>
+            <p class="demo-note">Betala med testpengar i PayPal Sandbox.</p>
+            <button id="checkout-from-cart" class="primary-cta" type="button">Till PayPal Sandbox</button>
           </aside>
         </div>
       </div>
@@ -654,55 +668,18 @@
       <div class="page-width checkout-page">
         <div class="section-intro">
           <h1>Slutför din beställning.</h1>
-          <p>Fyll i testuppgifter för att prova köpresan. Inga riktiga betalningar görs.</p>
+          <p>Betala med ett testkonto i PayPal Sandbox.</p>
         </div>
         <div class="checkout-layout">
           <form id="checkout-form" class="checkout-form">
             <section class="checkout-section">
-              <h2>Kontakt och adress</h2>
-              <div class="checkout-fields">
-                <label>Fullständigt namn
-                  <input name="buyer-name" type="text" autocomplete="off" required>
-                </label>
-                <label>E-postadress
-                  <input name="buyer-email" type="email" inputmode="email" autocomplete="off" required>
-                </label>
-                <label>Telefonnummer
-                  <input name="buyer-phone" type="tel" inputmode="tel" autocomplete="off" required>
-                </label>
-                <label>Adress
-                  <input name="buyer-address" type="text" autocomplete="off" required>
-                </label>
-                <label>Postnummer
-                  <input name="buyer-postcode" type="text" autocomplete="off" required>
-                </label>
-                <label>Ort
-                  <input name="buyer-city" type="text" autocomplete="off" required>
-                </label>
-              </div>
+              <h2>Testbetalning</h2><p id="checkout-account"></p>
+              <div id="order-paypal-buttons"></div><p id="checkout-feedback" role="status"></p>
             </section>
-            <section class="checkout-section">
-              <h2>Betalningsuppgifter (test)</h2>
-              <p class="demo-note">Använd endast påhittade uppgifter. Kortnummer och säkerhetskod används inte och sparas inte.</p>
-              <div class="checkout-fields">
-                <label>Kortinnehavarens namn
-                  <input name="demo-card-name" type="text" autocomplete="off" required>
-                </label>
-                <label>Demokortnummer
-                  <input name="demo-card-number" type="text" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000" required>
-                </label>
-                <label>Giltigt till
-                  <input name="demo-card-expiry" type="text" inputmode="numeric" autocomplete="off" placeholder="MM/ÅÅ" required>
-                </label>
-                <label>Säkerhetskod
-                  <input name="demo-card-cvc" type="text" inputmode="numeric" autocomplete="off" placeholder="CVC" required>
-                </label>
-              </div>
-            </section>
-            <p class="checkout-disclaimer" role="note">Det här är en simulerad kassa. Ingen betalning dras, inga kortuppgifter sparas och inget presentkort levereras.</p>
+            <p class="checkout-disclaimer" role="note">Betalningen använder testpengar. Presentkortskoden förblir låst.</p>
             <div class="checkout-actions">
               <button class="secondary-cta" type="button" data-nav="cart">Tillbaka till varukorgen</button>
-              <button class="primary-cta" type="submit">Slutför demoorder</button>
+              <button class="primary-cta" type="submit">Reservera och fortsätt till PayPal</button>
             </div>
           </form>
           <aside class="checkout-summary">
@@ -719,13 +696,13 @@
       <div class="page-width order-page">
         <div class="order-confirmation">
           <span class="order-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
-          <h1>Det är på väg!</h1>
-          <p class="order-status">Demoorder registrerad</p>
-          <p id="confirmation-copy">Tack. Din demoorder är klar.</p>
-          <p class="checkout-disclaimer">Ingen riktig betalning har genomförts och inget presentkort har skickats. Dina demoinköp finns nu under Mina köp.</p>
+          <h1>Tack för din beställning!</h1>
+          <p class="order-status">Betalning bekräftad i PayPal Sandbox</p>
+          <p id="confirmation-copy"></p>
+          <p class="checkout-disclaimer">Följ ordern under Mina köp. Presentkortskoden förblir låst.</p>
           <div class="order-reference"><span>Ordernummer</span><strong id="confirmation-order-number">—</strong></div>
           <div class="checkout-actions">
-            <button class="primary-cta" type="button" data-nav="dashboard">Visa mina köp</button>
+            <button class="primary-cta" type="button" id="view-order-history">Visa mina köp</button>
             <button class="secondary-cta" type="button" data-nav="market">Fortsätt handla</button>
           </div>
         </div>
@@ -873,10 +850,12 @@
   <script src="js/data/cards.js"></script>
   <script src="js/analytics.js"></script>
   <script src="js/app.js"></script>
-  <script src="js/disputes.js"></script>
-  <script src="js/listing-management.js"></script>
+  <script src="js/disputes.js?v=patch04c"></script>
+  <script src="js/listing-management.js?v=patch04b"></script>
   <script src="js/offer-rules.js"></script>
   <script src="js/price-offers.js"></script>
+  <script src="js/order-delivery.js?v=patch04c"></script>
+  <script src="js/order-center.js?v=patch04c"></script>
   <script src="js/dashboard-hub.js"></script>
   <script src="js/navigation-history.js"></script>
   <script src="js/notifications.js"></script>
